@@ -276,6 +276,13 @@ class AgentReportController extends Controller
         }
 
         // ---- Tab 4: Starting Balance (new table) ----
+        // #1 legacy marker: Gulf's pre-go-live history now lives in
+        // `agent_previous_payments` (migrated 2026-11-29, 69 rows, reconciles
+        // to the same 45,381,500.00). These starting_balances rows are the
+        // ORIGINAL copy, kept only for traceability — read-only, and NOT
+        // counted in Balance (only agent_previous_payments is). Do not record
+        // new pre-go-live history here; the Previous Payment tab is the one
+        // place for it, or the money will be counted twice.
         $startingBalances = StartingBalance::query()
             ->where('agency_id', $agencyId)
             ->with(['agent', 'applicant', 'encoder'])
@@ -284,6 +291,47 @@ class AgentReportController extends Controller
             ->orderByDesc('date')
             ->orderByDesc('id')
             ->get();
+
+        // ---- #3 reconciliation guard ----
+        // The tab and the legacy starting balances both describe the same
+        // real-world history. If their totals ever diverge, a migration was
+        // interrupted or a row was added on one side only — surface it on the
+        // screen instead of waiting for the client to notice a blank or
+        // doubled ledger.
+        $previousReconcile = null;
+        if (ModuleAccess::gulfOnly($agencyId)) {
+            $legacyRows = StartingBalance::query()
+                ->where('agency_id', $agencyId)
+                ->select('agent_id', 'date', 'amount')
+                ->get();
+
+            $ledgerRows = AgentPreviousPayment::query()
+                ->where('agency_id', $agencyId)
+                ->select('agent_id', 'date', 'amount')
+                ->get();
+
+            if ($legacyRows->isNotEmpty() || $ledgerRows->isNotEmpty()) {
+                $key = fn ($r) => ((int) $r->agent_id).'|'
+                    .\Illuminate\Support\Carbon::parse((string) $r->date)->toDateString().'|'
+                    .number_format((float) $r->amount, 2, '.', '');
+
+                $legacySet = $legacyRows->mapWithKeys(fn ($r) => [$key($r) => true])->all();
+                $ledgerSet = $ledgerRows->mapWithKeys(fn ($r) => [$key($r) => true])->all();
+
+                $previousReconcile = [
+                    'legacy_count'  => $legacyRows->count(),
+                    'ledger_count'  => $ledgerRows->count(),
+                    'legacy_total'  => (float) $legacyRows->sum('amount'),
+                    'ledger_total'  => (float) $ledgerRows->sum('amount'),
+                    'missing'       => count(array_diff_key($legacySet, $ledgerSet)),
+                    'orphaned'      => count(array_diff_key($ledgerSet, $legacySet)),
+                ];
+                $previousReconcile['ok'] =
+                    $previousReconcile['missing'] === 0
+                    && $previousReconcile['orphaned'] === 0
+                    && abs($previousReconcile['legacy_total'] - $previousReconcile['ledger_total']) < 0.01;
+            }
+        }
 
         // ---- Tab 5: Report (per-agent ledger, new formula) ----
         $reportRows = $this->buildReportRows($agents, $converter, $agentId);
@@ -343,6 +391,7 @@ class AgentReportController extends Controller
             'previousPaymentsTotal',
             'deductions',
             'startingBalances',
+            'previousReconcile',
             'reportRows',
             'totals',
             'converter'

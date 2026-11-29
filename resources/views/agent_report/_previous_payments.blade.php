@@ -10,6 +10,38 @@
             @endif
         </div>
         <p class="text-xs opacity-60 mb-2">Payments made to {{ agent_terms() }} before go-live. Uploaded as history; counted in Total Payment and Balance on the {{ agent_term() }} Ledger.</p>
+
+        {{-- #3 reconciliation: the migrated rows must match the legacy starting
+             balances that describe the same history. If this ever turns red, a
+             migration was interrupted or a row was added on one side only —
+             the ledger on this tab is then incomplete or doubled. --}}
+        @if (($previousReconcile ?? null) !== null)
+            @if ($previousReconcile['ok'])
+                <p class="text-xs mb-2 opacity-60" data-reconcile="ok">
+                    ✓ Reconciled with legacy starting balances —
+                    {{ number_format($previousReconcile['ledger_count']) }} rows,
+                    {{ peso($previousReconcile['ledger_total']) }}.
+                </p>
+            @else
+                <div class="alert alert-warning py-2 mb-2" data-reconcile="mismatch">
+                    <div>
+                        <p class="font-semibold text-sm">Pre-go-live history does not reconcile.</p>
+                        <p class="text-xs">
+                            Ledger: {{ number_format($previousReconcile['ledger_count']) }} rows /
+                            {{ peso($previousReconcile['ledger_total']) }}.
+                            Legacy starting balances: {{ number_format($previousReconcile['legacy_count']) }} rows /
+                            {{ peso($previousReconcile['legacy_total']) }}.
+                            @if ($previousReconcile['missing'] > 0)
+                                {{ $previousReconcile['missing'] }} row(s) exist only in starting balances.
+                            @endif
+                            @if ($previousReconcile['orphaned'] > 0)
+                                {{ $previousReconcile['orphaned'] }} row(s) exist only in this ledger.
+                            @endif
+                        </p>
+                    </div>
+                </div>
+            @endif
+        @endif
         @if($previousPayments->count())
             <div class="overflow-x-auto">
                 <table class="table table-sm">
