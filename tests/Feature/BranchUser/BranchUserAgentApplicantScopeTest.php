@@ -237,7 +237,7 @@ class BranchUserAgentApplicantScopeTest extends TestCase
         ]);
         Receivable::create([
             'agency_id' => $this->agency->id,
-            'code' => 'AR-OTHER',
+            'code' => 'AR-OTH',
             'date' => now()->toDateString(),
             'agent_id' => $own->id,
             'amount' => 2000,
@@ -246,7 +246,7 @@ class BranchUserAgentApplicantScopeTest extends TestCase
 
         $html = $this->actingAs($staff)->get(route('receivable.index'))->assertOk()->getContent();
         $this->assertStringContainsString('AR-OWN', $html);
-        $this->assertStringNotContainsString('AR-OTHER', $html);
+        $this->assertStringNotContainsString('AR-OTH', $html);
     }
 
     #[Test]
@@ -261,7 +261,7 @@ class BranchUserAgentApplicantScopeTest extends TestCase
 
         Receivable::create([
             'agency_id' => $this->agency->id,
-            'code' => 'AR-OTHER',
+            'code' => 'AR-OTH',
             'date' => now()->toDateString(),
             'agent_id' => $own->id,
             'amount' => 2000,
@@ -276,7 +276,7 @@ class BranchUserAgentApplicantScopeTest extends TestCase
             ]);
 
             $html = $this->actingAs($user)->get(route('receivable.index'))->assertOk()->getContent();
-            $this->assertStringContainsString('AR-OTHER', $html, "{$type} must see overall receivable entries.");
+            $this->assertStringContainsString('AR-OTH', $html, "{$type} must see overall receivable entries.");
         }
     }
 }
