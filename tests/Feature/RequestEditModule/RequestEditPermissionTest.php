@@ -66,7 +66,7 @@ class RequestEditPermissionTest extends TestCase
         return Receivable::create([
             'agency_id' => $this->agency->id,
             'user_id'   => $owner->id,
-            'code'      => 'AR-'.uniqid(),
+            'code'      => str_pad((string) random_int(1, 999999), 6, '0', STR_PAD_LEFT),  // receivables.code is varchar(6); see Receivable::nextCode()
             'date'      => now()->toDateString(),
             'amount'    => 1000,
             'status'    => $status,

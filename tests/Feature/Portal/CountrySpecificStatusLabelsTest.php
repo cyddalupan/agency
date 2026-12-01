@@ -26,7 +26,7 @@ class CountrySpecificStatusLabelsTest extends TestCase
         $this->agency = Agency::factory()->create();
 
         $this->status = StatusCode::create([
-            'code'        => 'visa_stamped',
+            'code'        => 9001,  // status_codes.code is the INT primary key in production
             'label'       => 'Visa Received',
             'label_saudi' => 'Visa Stamped',
             'description' => 'Visa has been processed',
@@ -44,7 +44,7 @@ class CountrySpecificStatusLabelsTest extends TestCase
         $applicant = Applicant::factory()->create([
             'agency_id'   => $this->agency->id,
             'country_id'  => $saudiCountry->id,
-            'status_code' => 'visa_stamped',
+            'status_code' => 9001,
         ]);
 
         $response = $this->actingAs($applicant, 'applicant')
@@ -62,7 +62,7 @@ class CountrySpecificStatusLabelsTest extends TestCase
         $applicant = Applicant::factory()->create([
             'agency_id'   => $this->agency->id,
             'country_id'  => $saudiCountry->id,
-            'status_code' => 'visa_stamped',
+            'status_code' => 9001,
         ]);
 
         $response = $this->actingAs($applicant, 'applicant')
@@ -82,7 +82,7 @@ class CountrySpecificStatusLabelsTest extends TestCase
         $applicant = Applicant::factory()->create([
             'agency_id'   => $this->agency->id,
             'country_id'  => $uaeCountry->id,
-            'status_code' => 'visa_stamped',
+            'status_code' => 9001,
         ]);
 
         $response = $this->actingAs($applicant, 'applicant')
@@ -100,7 +100,7 @@ class CountrySpecificStatusLabelsTest extends TestCase
         $applicant = Applicant::factory()->create([
             'agency_id'   => $this->agency->id,
             'country_id'  => $uaeCountry->id,
-            'status_code' => 'visa_stamped',
+            'status_code' => 9001,
         ]);
 
         $response = $this->actingAs($applicant, 'applicant')
@@ -115,7 +115,7 @@ class CountrySpecificStatusLabelsTest extends TestCase
     public function status_with_no_saudi_label_falls_back_to_regular_label(): void
     {
         $statusNoSaudi = StatusCode::create([
-            'code'        => 'new',
+            'code'        => 9002,  // status_codes.code is the INT primary key in production
             'label'       => 'New Applicant',
             'label_saudi' => null,
             'color'       => '#3b82f6',
@@ -126,7 +126,7 @@ class CountrySpecificStatusLabelsTest extends TestCase
         $applicant = Applicant::factory()->create([
             'agency_id'   => $this->agency->id,
             'country_id'  => $saudiCountry->id,
-            'status_code' => 'new',
+            'status_code' => 9002,
         ]);
 
         $response = $this->actingAs($applicant, 'applicant')
@@ -142,7 +142,7 @@ class CountrySpecificStatusLabelsTest extends TestCase
         $applicant = Applicant::factory()->create([
             'agency_id'   => $this->agency->id,
             'country_id'  => null,
-            'status_code' => 'visa_stamped',
+            'status_code' => 9001,
         ]);
 
         $response = $this->actingAs($applicant, 'applicant')

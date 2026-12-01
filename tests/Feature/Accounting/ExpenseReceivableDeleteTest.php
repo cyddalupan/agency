@@ -60,7 +60,7 @@ class ExpenseReceivableDeleteTest extends TestCase
             'agency_id' => $this->agency->id,
             'user_id'   => $this->admin->id,
             'agent_id'  => $agent->id,
-            'code'      => 'AR-' . fake()->unique()->numberBetween(1000, 9999),
+            'code'      => str_pad((string) fake()->unique()->numberBetween(1, 999999), 6, '0', STR_PAD_LEFT),  // receivables.code is varchar(6); see Receivable::nextCode()
             'date'      => now()->toDateString(),
             'status'    => $status,
             'amount'    => 1000.00,
