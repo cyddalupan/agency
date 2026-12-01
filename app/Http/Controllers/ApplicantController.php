@@ -2137,6 +2137,14 @@ class ApplicantController extends Controller
         // transitions, like 51 For Passporting, could never save otherwise).
         // StatusTransitionService remains available for other flows that opt in.
 
+        // Re-saving the Status tab with the same status used to rewrite every
+        // field and log "from 35 to 35" (33 such rows on production). A write
+        // that changes nothing should not touch updated_at or the history.
+        if ($fromCode === $toCode) {
+            return redirect()->back()
+                ->with('success', 'Applicant status unchanged.');
+        }
+
         $applicant->update([
             'status_code' => $toCode,
             'applicant_no' => $validated['applicant_no'] ?? null,
