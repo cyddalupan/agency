@@ -387,11 +387,15 @@ class GodModePaymentsTest extends TestCase
             ->assertSee('read-only view of money the agencies recorded', false)
             ->assertSee('inside its own app', false);
 
+        // Drill-in re-pointed to agency_billing_payments (94244003). The view
+        // keeps a read-only note but renamed the marker and now says payments
+        // are recorded "from the village", next to the agreement. The old
+        // contract described the receivables drill-in, which no longer exists.
         $this->get(route('godmode.payments.show', $gulf))
             ->assertOk()
-            ->assertSee('data-readonly-note="payments-show"', false)
+            ->assertSee('data-readonly-note="payment-ledger"', false)
             ->assertSee('Read-only view.', false)
-            ->assertSee('inside its own app', false);
+            ->assertSee('This screen only reads the ledger', false);
     }
 
     #[Test]
