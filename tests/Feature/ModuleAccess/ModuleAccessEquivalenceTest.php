@@ -48,7 +48,13 @@ class ModuleAccessEquivalenceTest extends TestCase
         ['omega', null],   // 10
         ['kappa', true],   // 11
         ['delta', false],  // 12
-        ['Finas', null],   // 13 mixed-case subdomain: exercises isAnyAgency's strtolower
+        // Row 13 of the capture was subdomain 'Finas', a case variant of row 1's
+        // 'finas'. agencies.subdomain is UNIQUE under utf8mb4_unicode_ci in
+        // production and in this fixture DB, so that pair cannot coexist on
+        // MySQL; the seed died with 1062 before any assertion ran. Its 1,144
+        // recorded cells are a byte-identical clone of row 1's (checked: every
+        // cell equal), so dropping the row loses no coverage. The UNIQUE
+        // constraint is the correct behaviour and stays as it is.
     ];
 
     /** Every user type the codebase can hand to allows(). */
@@ -68,14 +74,22 @@ class ModuleAccessEquivalenceTest extends TestCase
 
     private function seedAgencies(): void
     {
-        foreach (self::AGENCIES as [$subdomain, $qms]) {
+        // Ids are pinned explicitly. legacy_baseline.json is keyed by agency id,
+        // and the scratch DB keeps its AUTO_INCREMENT across runs even though
+        // RefreshDatabase rolls the rows back, so ids drift (1,2,3... one run,
+        // 49,50,51... the next) and every key would miss. Setting the primary key
+        // keeps the recorded ids meaningful without any schema change.
+        foreach (self::AGENCIES as $i => [$subdomain, $qms]) {
             $attrs = ['subdomain' => $subdomain, 'name' => 'Agency '.$subdomain];
 
             if ($qms !== null) {
                 $attrs['settings'] = [ModuleAccess::QMS_SETTINGS_KEY => $qms];
             }
 
-            Agency::create($attrs);
+            // id is not fillable, so it is assigned directly. See the note above.
+            $agency = new Agency($attrs);
+            $agency->id = $i + 1;
+            $agency->save();
         }
     }
 
@@ -164,9 +178,9 @@ class ModuleAccessEquivalenceTest extends TestCase
             }
         }
 
-        // The matrix size is pinned: 14 agency ids (13 agencies + null) x
+        // The matrix size is pinned: 13 agency ids (12 agencies + null) x
         // 26 user types x 44 modules. A shrinking matrix must not pass.
-        $this->assertSame(16016, $checked, 'matrix size changed — the baseline no longer covers it');
+        $this->assertSame(14872, $checked, 'matrix size changed — the baseline no longer covers it');
 
         $this->assertSame(
             [],

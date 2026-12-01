@@ -91,6 +91,18 @@ class LegacyModuleAccess
 
     public const AGENT_REPORT_AGENCIES = ['gulf', 'finas', 'csdi'];
 
+    /**
+     * Card 6b06d82a: `operation` had no entry in this ladder at all, so it fell
+     * through to STAFF_ALLOWED and lost agent_report for the whole tier. The
+     * fix reproduced STAFF_ALLOWED plus agent_report. Mirrored here so this
+     * class stays a faithful copy of what production runs today.
+     */
+    public const OPERATION_ALLOWED = [
+        'dashboard', 'notifications', 'ai', 'company-profile', 'logout', 'storage',
+        'applicants', 'employers', 'reports', 'receivable', 'expense_request', 'api',
+        'agent_report',
+    ];
+
     public const BRANCH_FINANCE_AGENCIES = ['finas', 'csdi'];
 
     public const EMPLOYEE_AGENCIES = ['csdi', 'finas'];
@@ -161,6 +173,10 @@ class LegacyModuleAccess
             }
 
             return in_array($module, static::BRANCH_ALLOWED, true);
+        }
+
+        if ($userType === 'operation') {
+            return in_array($module, static::OPERATION_ALLOWED, true);
         }
 
         if ($userType === 'welfare') {
