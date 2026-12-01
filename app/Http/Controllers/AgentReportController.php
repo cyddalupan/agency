@@ -602,8 +602,12 @@ class AgentReportController extends Controller
         $norm = fn ($v) => mb_strtolower(preg_replace('/\s+/', ' ', trim((string) $v)));
 
         $agentByName = [];
+        $allAgentNames = [];
         foreach ($this->scopeAgentsByBranch(Agent::where('agency_id', $agencyId))->get(['id', 'branch_id', 'name']) as $agent) {
             $agentByName[$norm($agent->name)][] = $agent;
+            // Display spellings, for the "closest matches" hint on an unknown
+            // name. Deduped because one agent can own several aliases.
+            $allAgentNames[$agent->name] = $agent->name;
         }
 
         $applicantByAgent = [];
@@ -620,13 +624,22 @@ class AgentReportController extends Controller
             $d = $row['data'];
             $rowErrors = [];
 
+            // A malformed row (too many cells) is explained by the parser and
+            // reported on its own: the per-column messages below would all be
+            // pointing at values that merely shifted by one (card 6b0ee711).
+            if (! empty($d['__width_error'])) {
+                $errors[$line] = [$d['__width_error']];
+
+                continue;
+            }
+
             // ---- Date (blank = today) ----
             $date = now()->toDateString();
             $dateRaw = trim((string) ($d['date'] ?? ''));
             if ($dateRaw !== '') {
                 $ts = strtotime($dateRaw);
                 if ($ts === false) {
-                    $rowErrors[] = "Date '{$dateRaw}' is not a valid date.";
+                    $rowErrors[] = "Date \"{$dateRaw}\" could not be read. Use YYYY-MM-DD (2026-11-17) or DD/MM/YYYY (17/11/2026).";
                 } else {
                     $date = date('Y-m-d', $ts);
                 }
@@ -636,13 +649,20 @@ class AgentReportController extends Controller
             $agent = null;
             $agentRaw = trim((string) ($d['agent'] ?? ''));
             if ($agentRaw === '') {
-                $rowErrors[] = 'Agent is required.';
+                $rowErrors[] = 'Agent is empty. Put the agent name in the Agent column, exactly as it appears in Settings → Agents.';
             } else {
                 $matches = $agentByName[$norm($agentRaw)] ?? [];
                 if (count($matches) === 0) {
-                    $rowErrors[] = "Agent '{$agentRaw}' was not found.";
+                    $nearest = $this->nearestAgentNames($agentRaw, array_values($allAgentNames));
+                    $hint = $nearest
+                        ? ' Closest matches: "' . implode('", "', $nearest) . '".'
+                        : '';
+                    $rowErrors[] = "No agent named \"{$agentRaw}\" in this agency.{$hint} Use the exact name from Settings → Agents.";
                 } elseif (count($matches) > 1) {
-                    $rowErrors[] = "Agent '{$agentRaw}' matches more than one agent — use the full name.";
+                    $names = array_map(fn ($a) => $a->name, $matches);
+                    $rowErrors[] = "Agent \"{$agentRaw}\" matches " . count($matches)
+                        . ' agents: "' . implode('", "', array_slice($names, 0, 3))
+                        . '". Use the full name so only one matches.';
                 } else {
                     $agent = $matches[0];
                 }
@@ -654,24 +674,24 @@ class AgentReportController extends Controller
             if ($applicantRaw !== '' && $agent) {
                 $applicant = $applicantByAgent[(int) $agent->id][$norm($applicantRaw)] ?? null;
                 if (! $applicant) {
-                    $rowErrors[] = "Applicant '{$applicantRaw}' does not belong to agent '{$agent->name}'.";
+                    $rowErrors[] = "Applicant \"{$applicantRaw}\" is not registered under agent \"{$agent->name}\". Check the spelling, or confirm the applicant belongs to this agent.";
                 }
             } elseif ($applicantRaw !== '' && ! $agent) {
-                $rowErrors[] = 'Applicant needs a valid Agent in the same row.';
+                $rowErrors[] = 'Applicant is filled in but Agent is not valid, so the applicant cannot be checked. Fix the Agent column first.';
             }
 
             // ---- Amount (required, > 0) ----
             $amountRaw = trim((string) ($d['amount'] ?? ''));
-            $amountRaw = str_replace([',', '₱', ' '], '', $amountRaw);
+            $amountClean = str_replace([',', '₱', ' '], '', $amountRaw);
             $amount = null;
-            if ($amountRaw === '') {
-                $rowErrors[] = 'Amount is required.';
-            } elseif (! is_numeric($amountRaw)) {
-                $rowErrors[] = "Amount '{$amountRaw}' must be a number.";
-            } elseif ((float) $amountRaw <= 0) {
-                $rowErrors[] = 'Amount must be greater than zero.';
+            if ($amountClean === '') {
+                $rowErrors[] = 'Amount is empty. Enter the deduction amount, for example 50000 or 50,000.00.';
+            } elseif (! is_numeric($amountClean)) {
+                $rowErrors[] = "Amount \"{$amountRaw}\" is not a number. Enter digits only, e.g. 50000 or 50,000.00. Remove any currency word or stray comma.";
+            } elseif ((float) $amountClean <= 0) {
+                $rowErrors[] = "Amount \"{$amountRaw}\" must be greater than zero. Use 0 only where this uploader accepts zero.";
             } else {
-                $amount = round((float) $amountRaw, 2);
+                $amount = round((float) $amountClean, 2);
             }
 
             $particular = trim((string) ($d['particular'] ?? '')) ?: null;
@@ -703,11 +723,21 @@ class AgentReportController extends Controller
                 ->withInput();
         }
 
-        DB::transaction(function () use ($validatedRows) {
+        $saved = 0;
+        DB::transaction(function () use ($validatedRows, &$saved) {
             foreach ($validatedRows as $row) {
                 AgentDeduction::create($row);
+                $saved++;
             }
         });
+
+        // Saving fewer rows than were validated would be a silent partial
+        // import; report it instead of a green success (card 6b0ee711).
+        if ($saved < count($validatedRows)) {
+            return back()->withErrors(['csv_file' => "Only {$saved} of " . count($validatedRows)
+                . ' deduction rows were saved. Report this before uploading again.'])
+                ->withInput();
+        }
 
         return redirect()->route('agent_report.index', ['tab' => 'deductions'])
             ->with('success', 'Imported ' . count($validatedRows) . ' deduction transaction(s).');
@@ -735,6 +765,44 @@ class AgentReportController extends Controller
         $key = preg_replace('/\s*([\/\\|])\s*/', '$1', $key);
 
         return (string) $key;
+    }
+
+    /**
+     * Up to three real names closest to what the user typed, for the
+     * "no such agent" message. Card 6b0ee711: a rejection that names no
+     * candidate leaves the user guessing at a spelling.
+     *
+     * Ranking: a name containing the typed text (or vice versa) first, then
+     * ascending Levenshtein, then alphabetical so the output is stable.
+     *
+     * @param  array<string, mixed>  $byName  keys are already normalised names
+     * @return list<string>  the display spellings, not the normalised keys
+     */
+    private function nearestAgentNames(string $needle, array $canonicalNames, int $limit = 3): array
+    {
+        $needle = mb_strtolower(trim($needle));
+        if ($needle === '' || empty($canonicalNames)) {
+            return [];
+        }
+
+        $scored = [];
+        foreach ($canonicalNames as $name) {
+            $lower = mb_strtolower($name);
+            $contains = (str_contains($lower, $needle) || str_contains($needle, $lower)) ? 0 : 1;
+            $scored[] = [$contains, levenshtein($needle, $lower), $lower, $name];
+        }
+
+        usort($scored, fn ($a, $b) => [$a[0], $a[1], $a[2]] <=> [$b[0], $b[1], $b[2]]);
+
+        $out = [];
+        foreach ($scored as $row) {
+            if (count($out) >= $limit) {
+                break;
+            }
+            $out[] = $row[3];
+        }
+
+        return $out;
     }
 
     private function parseDeductionCsv(string $path)
@@ -824,7 +892,15 @@ class AgentReportController extends Controller
                             continue;
                         }
                         $key = $this->normaliseHeaderKey((string) $header);
-                        if ($key !== '' && preg_match('/particular|descri|remark|note|reason|narrat|deta?il|purpose|comment|memo|explanation|justificat|salary/', $key)) {
+                        // A blank header cell is NOT an unrecognised column.
+                        // Excel adds a trailing comma freely, and reporting it
+                        // told users their correct header was wrong — the
+                        // "recognise:  ." message with nothing named
+                        // (card 6b0ee711).
+                        if ($key === '') {
+                            continue;
+                        }
+                        if (preg_match('/particular|descri|remark|note|reason|narrat|deta?il|purpose|comment|memo|explanation|justificat|salary/', $key)) {
                             $unmapped[] = trim((string) $header);
                             continue;
                         }
@@ -859,6 +935,20 @@ class AgentReportController extends Controller
                 foreach ($fieldByIndex as $idx => $field) {
                     $data[$field] = $cells[$idx] ?? '';
                 }
+
+                // A row with more cells than the header almost always means an
+                // unquoted comma inside a name, which shifts every value one
+                // column right and makes the amount read as a person's surname.
+                // Say that, instead of letting the shifted value fail below
+                // with a message about the wrong column (card 6b0ee711).
+                $headerWidth = count($parsed[$headerIndex]);
+                if (count($cells) > $headerWidth) {
+                    $data['__width_error'] = 'Row has ' . count($cells)
+                        . ' columns but the header has ' . $headerWidth
+                        . '. This usually means a name contains an unquoted comma, '
+                        . 'for example "BENOLIRAO, ROSEMARIE". Put the whole name in quotes.';
+                }
+
                 $rows[] = ['line' => $lineNo, 'data' => $data];
             }
 
@@ -977,6 +1067,15 @@ class AgentReportController extends Controller
             $line = $row['line'];
             $d = $row['data'];
             $rowErrors = [];
+
+            // Too many cells: the parser explained why; do not let the shifted
+            // values below produce misleading per-column messages.
+            if (! empty($d['__width_error'])) {
+                $errors[$line] = [$d['__width_error']];
+
+                continue;
+            }
+
             $dateMatchesNothing = false;
 
             $refRaw = trim((string) ($d['ref'] ?? ''));
@@ -988,7 +1087,7 @@ class AgentReportController extends Controller
             if ($dateRaw !== '') {
                 $dateKey = $this->parsePaymentCsvDate($dateRaw);
                 if (! $dateKey) {
-                    $rowErrors[] = "Date '{$dateRaw}' is not a valid date (use YYYY-MM-DD or MM/DD/YYYY).";
+                    $rowErrors[] = "Date \"{$dateRaw}\" could not be read. Use YYYY-MM-DD (2026-11-17) or DD/MM/YYYY (17/11/2026).";
                 } else {
                     $candidateRequests = $requestsByDate[$dateKey] ?? [];
                     // Cyd 2026-11-14: the payment date on the sheet does not have
@@ -1006,7 +1105,7 @@ class AgentReportController extends Controller
                     $rowErrors[] = "No expense request with Ref# '{$refRaw}' was found.";
                 }
             } else {
-                $rowErrors[] = 'Date is required.';
+                $rowErrors[] = 'Date is empty. Enter the transaction date, e.g. 2026-11-17 or 17/11/2026.';
             }
 
             if (count($candidateRequests) === 1) {
@@ -1017,9 +1116,9 @@ class AgentReportController extends Controller
             $paymentRaw = str_replace([',', '₱', '$', ' '], '', trim((string) ($d['payment'] ?? '')));
             $payment = null;
             if ($paymentRaw === '') {
-                $rowErrors[] = 'Payment is required.';
+                $rowErrors[] = 'Payment is empty. Enter the amount, e.g. 5000 or 5,000.00 (use 0 if the amount is zero).';
             } elseif (! is_numeric($paymentRaw)) {
-                $rowErrors[] = "Payment '{$paymentRaw}' must be a number.";
+                $rowErrors[] = "Payment \"{$paymentRaw}\" is not a number. Enter digits only, e.g. 5000 or 5,000.00. Remove any currency word or stray comma.";
             } elseif ((float) $paymentRaw < 0) {
                 $rowErrors[] = 'Payment cannot be negative.';
             } else {
@@ -1365,10 +1464,13 @@ class AgentReportController extends Controller
 
         // Agents in this agency, indexed by normalised name. Exact-name match only.
         $agentsByName = [];
+        $agentsByNameDisplay = [];
         foreach (Agent::where('agency_id', $agencyId)
                      ->when($this->ledgerBranchLocked(), fn ($q) => $this->branchLockedAgentCondition($q))
                      ->get() as $agent) {
             $agentsByName[$norm($agent->name)] = $agent;
+            // Display spellings for the "closest matches" hint on an unknown name.
+            $agentsByNameDisplay[$agent->name] = $agent->name;
         }
 
         // Applicants in this agency: "First Middle Last Suffix" and "Last, First".
@@ -1393,11 +1495,11 @@ class AgentReportController extends Controller
             $dateRaw = trim((string) ($d['date'] ?? ''));
             $date = null;
             if ($dateRaw === '') {
-                $rowErrors[] = 'Date is required.';
+                $rowErrors[] = 'Date is empty. Enter the transaction date, e.g. 2026-11-17 or 17/11/2026.';
             } else {
                 $date = $this->parsePaymentCsvDate($dateRaw);
                 if (! $date) {
-                    $rowErrors[] = "Date '{$dateRaw}' is not a valid date (use YYYY-MM-DD or MM/DD/YYYY).";
+                    $rowErrors[] = "Date \"{$dateRaw}\" could not be read. Use YYYY-MM-DD (2026-11-17) or DD/MM/YYYY (17/11/2026).";
                 }
             }
 
@@ -1407,7 +1509,7 @@ class AgentReportController extends Controller
             if ($paymentRaw === '') {
                 $rowErrors[] = 'Payment is required (use 0 if the amount is zero).';
             } elseif (! is_numeric($paymentRaw)) {
-                $rowErrors[] = "Payment '{$paymentRaw}' must be a number.";
+                $rowErrors[] = "Payment \"{$paymentRaw}\" is not a number. Enter digits only, e.g. 5000 or 5,000.00. Remove any currency word or stray comma.";
             } elseif ((float) $paymentRaw < 0) {
                 $rowErrors[] = "Payment '{$paymentRaw}' cannot be negative.";
             } else {
@@ -1429,7 +1531,11 @@ class AgentReportController extends Controller
                 if (isset($agentsByName[$norm($agentRaw)])) {
                     $agentId = $agentsByName[$norm($agentRaw)]->id;
                 } else {
-                    $rowErrors[] = "Agent '{$agentRaw}' was not found in this agency.";
+                    $nearest = $this->nearestAgentNames($agentRaw, array_keys($agentsByNameDisplay));
+                    $hint = $nearest
+                        ? ' Closest matches: "' . implode('", "', $nearest) . '".'
+                        : '';
+                    $rowErrors[] = "No agent named \"{$agentRaw}\" in this agency.{$hint} Use the exact name from Settings → Agents.";
                 }
             }
 
@@ -1440,9 +1546,10 @@ class AgentReportController extends Controller
                 $hits = $applicantsByName[$norm($applicantRaw)] ?? [];
                 $hits = collect($hits)->unique('id')->values();
                 if ($hits->isEmpty()) {
-                    $rowErrors[] = "Applicant '{$applicantRaw}' was not found in this agency.";
+                    $rowErrors[] = "Applicant \"{$applicantRaw}\" is not registered under any agent in this agency. Check the spelling, or leave the Applicant column blank.";
                 } elseif ($hits->count() > 1) {
-                    $rowErrors[] = "Applicant '{$applicantRaw}' matches {$hits->count()} records — the name is ambiguous.";
+                    $rowErrors[] = "Applicant \"{$applicantRaw}\" matches " . $hits->count()
+                        . ' records in this agency, so it is ambiguous. Add the middle name or the agent name to identify one.';
                 } else {
                     $applicantId = $hits->first()->id;
                 }
@@ -1484,11 +1591,23 @@ class AgentReportController extends Controller
                 ->with('error', 'The file had no data rows to upload.');
         }
 
-        DB::transaction(function () use ($inserts) {
+        $parsed = count($rows);
+        $stored = 0;
+        DB::transaction(function () use ($inserts, &$stored) {
             foreach (array_chunk($inserts, 200) as $chunk) {
-                AgentPreviousPayment::insert($chunk);
+                $stored += AgentPreviousPayment::insert($chunk) ? count($chunk) : 0;
             }
         });
+
+        // A file of 1,931 rows that stored 69 reported success and cost the
+        // client 1,862 rows of payment history. Storing fewer rows than were
+        // read is never a success, whatever the cause (card 6b0ee711).
+        if ($stored < $parsed) {
+            return redirect()->route('agent_report.index', ['tab' => 'previous-payments'])
+                ->with('error', "Only {$stored} of {$parsed} rows were saved. "
+                    . ($parsed - $stored) . ' row(s) did not make it into the database. '
+                    . 'Report this before uploading again — some history may already be stored.');
+        }
 
         return redirect()->route('agent_report.index', ['tab' => 'previous-payments'])
             ->with('success', count($inserts) . ' previous payment row(s) added.');
@@ -1657,6 +1776,20 @@ class AgentReportController extends Controller
                 foreach ($fieldByIndex as $idx => $field) {
                     $data[$field] = $cells[$idx] ?? '';
                 }
+
+                // A row with more cells than the header almost always means an
+                // unquoted comma inside a name, which shifts every value one
+                // column right and makes the amount read as a person's surname.
+                // Say that, instead of letting the shifted value fail below
+                // with a message about the wrong column (card 6b0ee711).
+                $headerWidth = count($parsed[$headerIndex]);
+                if (count($cells) > $headerWidth) {
+                    $data['__width_error'] = 'Row has ' . count($cells)
+                        . ' columns but the header has ' . $headerWidth
+                        . '. This usually means a name contains an unquoted comma, '
+                        . 'for example "BENOLIRAO, ROSEMARIE". Put the whole name in quotes.';
+                }
+
                 $rows[] = ['line' => $lineNo, 'data' => $data];
             }
 
@@ -1893,8 +2026,10 @@ class AgentReportController extends Controller
         $norm = fn ($v) => mb_strtolower(preg_replace('/\s+/', ' ', trim((string) $v)));
 
         $agentByName = [];
+        $sbAgentNames = [];
         foreach ($this->scopeAgentsByBranch(Agent::where('agency_id', $agencyId))->get(['id', 'branch_id', 'name']) as $agent) {
             $agentByName[$norm($agent->name)][] = $agent;
+            $sbAgentNames[$agent->name] = $agent->name;
         }
 
         // One starting balance per agent (same rule as the single-entry form).
@@ -1932,13 +2067,20 @@ class AgentReportController extends Controller
             $agentRaw = trim((string) ($d['agent'] ?? ''));
             $agent = null;
             if ($agentRaw === '') {
-                $rowErrors[] = 'Agent is required.';
+                $rowErrors[] = 'Agent is empty. Put the agent name in the Agent column, exactly as it appears in Settings → Agents.';
             } else {
                 $matches = $agentByName[$norm($agentRaw)] ?? [];
                 if (count($matches) === 0) {
-                    $rowErrors[] = "Agent '{$agentRaw}' was not found in your agency.";
+                    $nearest = $this->nearestAgentNames($agentRaw, array_values($sbAgentNames));
+                    $hint = $nearest
+                        ? ' Closest matches: "' . implode('", "', $nearest) . '".'
+                        : '';
+                    $rowErrors[] = "No agent named \"{$agentRaw}\" in this agency.{$hint} Use the exact name from Settings → Agents.";
                 } elseif (count($matches) > 1) {
-                    $rowErrors[] = "Agent '{$agentRaw}' matches more than one agent — make the name unique first.";
+                    $names = array_map(fn ($a) => $a->name, $matches);
+                    $rowErrors[] = "Agent \"{$agentRaw}\" matches " . count($matches)
+                        . ' agents: "' . implode('", "', array_slice($names, 0, 3))
+                        . '". Use the full name so only one matches.';
                 } else {
                     $agent = $matches[0];
                 }
@@ -2092,7 +2234,12 @@ class AgentReportController extends Controller
                             continue;
                         }
                         $key = $this->normaliseHeaderKey((string) $header);
-                        if ($key !== '' && preg_match('/particular|descri|remark|note|reason|narrat|deta?il|purpose|comment|memo/', $key)) {
+                        // A blank header cell is not an unrecognised column
+                        // (card 6b0ee711 — Excel's trailing comma).
+                        if ($key === '') {
+                            continue;
+                        }
+                        if (preg_match('/particular|descri|remark|note|reason|narrat|deta?il|purpose|comment|memo/', $key)) {
                             $unmapped[] = trim((string) $header);
                         }
                     }
@@ -2120,6 +2267,20 @@ class AgentReportController extends Controller
                 foreach ($fieldByIndex as $idx => $field) {
                     $data[$field] = $cells[$idx] ?? '';
                 }
+
+                // A row with more cells than the header almost always means an
+                // unquoted comma inside a name, which shifts every value one
+                // column right and makes the amount read as a person's surname.
+                // Say that, instead of letting the shifted value fail below
+                // with a message about the wrong column (card 6b0ee711).
+                $headerWidth = count($parsed[$headerIndex]);
+                if (count($cells) > $headerWidth) {
+                    $data['__width_error'] = 'Row has ' . count($cells)
+                        . ' columns but the header has ' . $headerWidth
+                        . '. This usually means a name contains an unquoted comma, '
+                        . 'for example "BENOLIRAO, ROSEMARIE". Put the whole name in quotes.';
+                }
+
                 $rows[] = ['line' => $lineNo, 'data' => $data];
             }
 
