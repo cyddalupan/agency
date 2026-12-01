@@ -33,7 +33,7 @@
                         @foreach($payments as $p)
                             @php($er = $p->expenseRequest)
                             <tr>
-                                <td>{{ $er?->date?->format('M d, Y') ?? '—' }}</td>
+                                <td>{{ \App\Support\Display::recorded($er?->date, $p->created_at) }}</td>
                                 <td class="font-mono font-semibold">{{ $er->reference_no ?? '—' }}</td>
                                 <td>{{ $er->user->name ?? '—' }}</td>
                                 <td>

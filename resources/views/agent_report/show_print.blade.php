@@ -65,7 +65,7 @@
         <tbody>
             @forelse($releasedCommission as $item)
                 <tr>
-                    <td>{{ $item->expenseRequest?->date?->format('M d, Y') ?? '—' }}</td>
+                    <td>{{ \App\Support\Display::recorded($item->expenseRequest?->date, $item->created_at) }}</td>
                     <td>{{ $item->expenseRequest?->reference_no ?? '—' }}</td>
                     <td>{{ $item->applicant?->full_name ?? '—' }}</td>
                     <td>{{ $item->account?->name ?? '—' }}</td>
@@ -98,7 +98,7 @@
         <tbody>
             @forelse($cashAdvance as $item)
                 <tr>
-                    <td>{{ $item->expenseRequest?->date?->format('M d, Y') ?? '—' }}</td>
+                    <td>{{ \App\Support\Display::recorded($item->expenseRequest?->date, $item->created_at) }}</td>
                     <td>{{ $item->expenseRequest?->reference_no ?? '—' }}</td>
                     <td>{{ $item->applicant?->full_name ?? '—' }}</td>
                     <td>{{ $item->account?->name ?? '—' }}</td>
@@ -131,7 +131,7 @@
         <tbody>
             @forelse($backoutRepat as $d)
                 <tr>
-                    <td>{{ $d->date?->format('M d, Y') ?? '—' }}</td>
+                    <td>{{ \App\Support\Display::recorded($d->date, $d->created_at) }}</td>
                     <td>{{ $d->account ?? '—' }}</td>
                     <td>{{ $d->agent?->name ?? '—' }}</td>
                     <td>{{ $d->applicant?->full_name ?? '—' }}</td>
@@ -165,7 +165,7 @@
         <tbody>
             @forelse($receivables as $r)
                 <tr>
-                    <td>{{ $r->date?->format('M d, Y') ?? '—' }}</td>
+                    <td>{{ \App\Support\Display::recorded($r->date, $r->created_at) }}</td>
                     <td>{{ $r->reference_no ?? '—' }}</td>
                     <td>{{ $r->applicant?->full_name ?? '—' }}</td>
                     <td>{{ $r->mode ?? '—' }}</td>
@@ -200,7 +200,7 @@
         <tbody>
             @forelse($returnPayments as $rp)
                 <tr>
-                    <td>{{ $rp->expenseRequest?->date?->format('M d, Y') ?? '—' }}</td>
+                    <td>{{ \App\Support\Display::recorded($rp->expenseRequest?->date, $rp->created_at) }}</td>
                     <td>{{ $rp->expenseRequest?->reference_no ?? '—' }}</td>
                     <td>{{ $rp->account?->name ?? 'Return' }}</td>
                     <td>{{ $rp->agent?->name ?? $agent->name }}</td>
@@ -234,7 +234,7 @@
         <tbody>
             @forelse($payments as $p)
                 <tr>
-                    <td>{{ $p['date']?->format('M d, Y') ?? '—' }}</td>
+                    <td>{{ \App\Support\Display::recorded($p['date'] ?? null, $p['created_at'] ?? null) }}</td>
                     <td>{{ $p['account'] ?? '—' }}</td>
                     <td>{{ $p['agent'] ?? '—' }}</td>
                     <td>{{ $p['applicant'] ?? '—' }}</td>

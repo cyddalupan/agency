@@ -59,7 +59,7 @@
                     <tbody>
                         @foreach($previousPayments as $p)
                             <tr>
-                                <td>{{ $p->date?->format('M d, Y') ?? '—' }}</td>
+                                <td>{{ \App\Support\Display::recorded($p->date, $p->created_at) }}</td>
                                 <td>
                                     @if($p->applicant)
                                         {{ $p->applicant->last_name }}, {{ $p->applicant->first_name }}

@@ -48,4 +48,24 @@ final class Display
     {
         return Carbon::now(self::TZ)->format($format);
     }
+
+    /**
+     * The business date as the user typed it, with the moment the row was
+     * actually created underneath it (card 6b0ee003).
+     *
+     * A `date` column holds no time, so the clock value can only come from
+     * created_at. Labelled "recorded" on purpose: for an imported row
+     * created_at is the import moment, not when the payment happened, and a
+     * bare time invites the client to read it as the latter.
+     */
+    public static function recorded(?DateTimeInterface $date, ?DateTimeInterface $createdAt): string
+    {
+        $day = $date === null ? '—' : Carbon::parse($date->format('Y-m-d'))->format('M d, Y');
+
+        if ($createdAt === null) {
+            return $day;
+        }
+
+        return $day." \u{00B7} recorded ".self::phTime($createdAt, 'g:i A');
+    }
 }

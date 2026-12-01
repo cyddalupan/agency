@@ -95,7 +95,7 @@
                     <tbody>
                         @forelse($releasedCommission as $item)
                             <tr class="hover transition-colors">
-                                <td class="whitespace-nowrap">{{ $item->expenseRequest?->date?->format('M d, Y') ?? '—' }}</td>
+                                <td class="whitespace-nowrap">{{ \App\Support\Display::recorded($item->expenseRequest?->date, $item->created_at) }}</td>
                                 <td class="font-mono text-xs">{{ $item->expenseRequest?->reference_no ?? '—' }}</td>
                                 <td>{{ $item->applicant?->full_name ?? '—' }}</td>
                                 <td class="opacity-40">—</td>
@@ -146,7 +146,7 @@
                     <tbody>
                         @forelse($cashAdvance as $item)
                             <tr class="hover transition-colors">
-                                <td class="whitespace-nowrap">{{ $item->expenseRequest?->date?->format('M d, Y') ?? '—' }}</td>
+                                <td class="whitespace-nowrap">{{ \App\Support\Display::recorded($item->expenseRequest?->date, $item->created_at) }}</td>
                                 <td class="font-mono text-xs">{{ $item->expenseRequest?->reference_no ?? '—' }}</td>
                                 <td>{{ $item->applicant?->full_name ?? '—' }}</td>
                                 <td class="opacity-40">—</td>
@@ -196,7 +196,7 @@
                     <tbody>
                         @forelse($backoutRepat as $d)
                             <tr class="hover transition-colors">
-                                <td class="whitespace-nowrap">{{ $d->date?->format('M d, Y') ?? '—' }}</td>
+                                <td class="whitespace-nowrap">{{ \App\Support\Display::recorded($d->date, $d->created_at) }}</td>
                                 <td>{{ $d->account ?? '—' }}</td>
                                 <td>{{ $d->agent?->name ?? '—' }}</td>
                                 <td>{{ $d->applicant?->full_name ?? '—' }}</td>
@@ -247,7 +247,7 @@
                     <tbody>
                         @forelse($receivables as $r)
                             <tr class="hover transition-colors">
-                                <td class="whitespace-nowrap">{{ $r->date?->format('M d, Y') ?? '—' }}</td>
+                                <td class="whitespace-nowrap">{{ \App\Support\Display::recorded($r->date, $r->created_at) }}</td>
                                 <td class="font-mono text-xs">{{ $r->ref_ar ?? $r->code ?? '—' }}</td>
                                 <td>{{ $r->applicant?->full_name ?? '—' }}</td>
                                 <td>{{ $r->mode ?? '—' }}</td>
@@ -298,7 +298,7 @@
                     <tbody>
                         @forelse($returnPayments as $rp)
                             <tr class="hover transition-colors">
-                                <td class="whitespace-nowrap">{{ $rp->expenseRequest?->date?->format('M d, Y') ?? '—' }}</td>
+                                <td class="whitespace-nowrap">{{ \App\Support\Display::recorded($rp->expenseRequest?->date, $rp->created_at) }}</td>
                                 <td class="font-mono text-xs">{{ $rp->expenseRequest?->reference_no ?? '—' }}</td>
                                 <td>{{ $rp->account?->name ?? 'Return' }}</td>
                                 <td>{{ $rp->agent?->name ?? $agent->name }}</td>
@@ -348,7 +348,7 @@
                     <tbody>
                         @forelse($payments as $p)
                             <tr class="hover transition-colors">
-                                <td class="whitespace-nowrap">{{ $p['date']?->format('M d, Y') ?? '—' }}</td>
+                                <td class="whitespace-nowrap">{{ \App\Support\Display::recorded($p['date'] ?? null, $p['created_at'] ?? null) }}</td>
                                 <td>{{ $p['account'] ?? '—' }}</td>
                                 <td>{{ $p['agent'] ?? '—' }}</td>
                                 <td>{{ $p['applicant'] ?? '—' }}</td>

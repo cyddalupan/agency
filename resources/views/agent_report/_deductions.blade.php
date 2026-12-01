@@ -31,7 +31,7 @@
                     <tbody>
                         @foreach($deductions as $d)
                             <tr>
-                                <td>{{ $d->date->format('M d, Y') }}</td>
+                                <td>{{ \App\Support\Display::recorded($d->date, $d->created_at) }}</td>
                                 <td>
                                     <span class="badge badge-sm {{ $d->account === \App\Models\AgentDeduction::ACCOUNT_PAID ? 'badge-success' : 'badge-error' }}">
                                         {{ $d->account }}

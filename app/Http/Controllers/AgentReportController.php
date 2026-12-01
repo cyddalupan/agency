@@ -2507,6 +2507,7 @@ class AgentReportController extends Controller
         $payments = $paidEntries
             ->map(fn (AgentDeduction $d) => [
                 'date'       => $d->date,
+                'created_at' => $d->created_at,
                 'account'    => $d->account,
                 'agent'      => $d->agent?->name ?? $agent->name,
                 'applicant'  => $d->applicant?->full_name,
@@ -2516,6 +2517,7 @@ class AgentReportController extends Controller
             ])
             ->concat($expensePayments->map(fn (ExpenseRequestItem $i) => [
                 'date'       => $i->expenseRequest?->date,
+                'created_at' => $i->created_at,
                 'account'    => $i->account?->name ?? '—',
                 'agent'      => $agent->name,
                 'applicant'  => $i->applicant?->full_name,
@@ -2537,6 +2539,7 @@ class AgentReportController extends Controller
                     ->get()
                     ->map(fn (AgentPreviousPayment $p) => [
                         'date'       => $p->date,
+                        'created_at' => $p->created_at,
                         'account'    => 'Previous Payment',
                         'agent'      => $agent->name,
                         'applicant'  => $p->applicant?->full_name,
