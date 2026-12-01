@@ -193,8 +193,13 @@ class RemoveEmptyAgency extends Command
                 }
             }
         } else {
+            // Aliased, not relied on. information_schema reports the metadata
+            // column as TABLE_NAME in capitals, so `$t->table_name` read null on
+            // every row and the caller then blew up on a null table. The SQLite
+            // branch above builds lowercase objects, so the alias keeps both
+            // branches handing the loop the same shape.
             $tables = DB::select(
-                'select table_name from information_schema.columns where table_schema = database() and column_name = ? order by table_name',
+                'select table_name as table_name from information_schema.columns where table_schema = database() and column_name = ? order by table_name',
                 ['agency_id']
             );
         }

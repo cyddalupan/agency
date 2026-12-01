@@ -11,18 +11,28 @@
 
     `data-settings-form` marks the form element so the dashboard's JS can find
     it inside the template without depending on the surrounding page.
+
+    One form, two routes. `create` hands us an unsaved Agency (no id) so the
+    fields can prefill; there is nothing to update yet, so the action is the
+    store route. Building the settings URL with a null id threw
+    UrlGenerationException and turned every create-page render, including the
+    re-render after a validation error, into a 500.
+
+    The dashboard passes a plain stdClass carrying only id and name (the form
+    ships in a <template>), so test the id rather than ->exists, which a
+    stdClass does not have.
 --}}
 <form method="POST"
-      action="{{ route('godmode.agencies.settings.update', [$agency->id]) }}"
+      action="{{ ! empty($agency->id) ? route('godmode.agencies.settings.update', [$agency->id]) : route('godmode.agencies.store') }}"
       class="space-y-4"
       data-testid="agency-settings-form"
       data-settings-form="1">
     @csrf
     {{-- Concurrency token: md5 of the document as rendered. A changed hash
          refuses the save with 422 rather than overwriting someone else. --}}
-    <input type="hidden" name="settings_version" value="{{ $state['settings_version'] }}">
+    <input type="hidden" name="settings_version" value="{{ $state['settings_version'] ?? '' }}">
 
-    @include('godmode.agencies._fields', ['state' => $state, 'themes' => $themes, 'agency' => $agency])
+    @include('godmode.agencies._fields', ['state' => $state ?? [], 'themes' => $themes ?? app_color_themes(), 'agency' => $agency])
 
     <div class="flex justify-end gap-2">
         <button type="button" class="btn btn-sm btn-ghost" data-settings-cancel>Cancel</button>

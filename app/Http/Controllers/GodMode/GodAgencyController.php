@@ -11,6 +11,7 @@ use App\Models\Agency;
 use App\Models\AgencyBillingPlan;
 use App\Models\User;
 use App\Services\GodMode\GodAgencyService;
+use App\Services\GodMode\GodAgencySettingsService;
 use App\Support\Tenant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -34,8 +35,10 @@ use Illuminate\View\View;
  */
 class GodAgencyController extends Controller
 {
-    public function __construct(private readonly GodAgencyService $agencies)
-    {
+    public function __construct(
+        private readonly GodAgencyService $agencies,
+        private readonly GodAgencySettingsService $settings,
+    ) {
     }
 
     public function index(Request $request): View
@@ -61,8 +64,16 @@ class GodAgencyController extends Controller
 
     public function create(): View
     {
+        // The form is shared with the settings page, so it needs the same
+        // state shape. An unsaved Agency still answers formState() honestly:
+        // every field falls back to the same default the real agency would get,
+        // which is exactly what the create page should be showing.
+        $agency = new Agency(['status' => 'active', 'num_branches' => 1]);
+
         return view('godmode.agencies.create', [
-            'agency' => new Agency(['status' => 'active', 'num_branches' => 1]),
+            'agency' => $agency,
+            'state'  => $this->settings->formState($agency),
+            'themes' => app_color_themes(),
         ]);
     }
 
@@ -177,8 +188,13 @@ class GodAgencyController extends Controller
 
     public function edit(Agency $agency): View
     {
+        // Same reason as create(): _form is the settings form, so it expects
+        // the settings state and the theme list. Without them _fields threw on
+        // the first key it asked for and the edit page 500'd.
         return view('godmode.agencies.edit', [
             'agency'   => $agency,
+            'state'    => $this->settings->formState($agency),
+            'themes'   => app_color_themes(),
             'fullHost' => $this->agencies->fullHost($agency->subdomain),
         ]);
     }
