@@ -226,9 +226,12 @@ class WelfareModuleTest extends TestCase
         $this->actingAs($user)->get(route('welfare.index'))
             ->assertOk()->assertDontSee('CSDI Only Person');
 
-        $this->actingAs($user)->get(route('welfare.edit', $foreign))->assertForbidden();
-        $this->actingAs($user)->put(route('welfare.update', $foreign), ['ofw_full_name' => 'Hijacked'])->assertForbidden();
-        $this->actingAs($user)->delete(route('welfare.destroy', $foreign))->assertForbidden();
+        // 404, not 403: the welfare record belongs to another tenant, so
+        // TenantScope makes route-model binding miss it entirely. Answering 403
+        // would confirm the record exists in another agency.
+        $this->actingAs($user)->get(route('welfare.edit', $foreign))->assertNotFound();
+        $this->actingAs($user)->put(route('welfare.update', $foreign), ['ofw_full_name' => 'Hijacked'])->assertNotFound();
+        $this->actingAs($user)->delete(route('welfare.destroy', $foreign))->assertNotFound();
 
         $this->assertSame('CSDI Only Person', $foreign->fresh()->ofw_full_name);
 

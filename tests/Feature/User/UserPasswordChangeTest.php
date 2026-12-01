@@ -133,7 +133,10 @@ class UserPasswordChangeTest extends TestCase
             'password'  => 'hacked-pass-789',
         ]);
 
-        $response->assertForbidden();
+        // 404, not 403: TenantScope scopes User to the actor's agency, so
+        // route-model binding never finds the other tenant's row. A 403 would
+        // confirm the row exists elsewhere; 404 leaks nothing. See TenantScope.
+        $response->assertNotFound();
         $this->assertTrue(Hash::check('other-old-pass', $otherUser->fresh()->password));
     }
 }

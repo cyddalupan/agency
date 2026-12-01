@@ -174,7 +174,10 @@ class UserRoleEscalationTest extends TestCase
                 'email'     => $super->email,
             ]));
 
-        $response->assertForbidden();
+        // 404, not 403: superAdmin() seeds no agency_id, so the target belongs
+        // to another tenant and TenantScope makes route-model binding miss it.
+        // 404 is the deliberate answer — a 403 would confirm the row exists.
+        $response->assertNotFound();
         $this->assertDatabaseHas('users', ['id' => $super->id, 'user_type' => 'super_admin']);
     }
 

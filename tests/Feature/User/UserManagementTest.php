@@ -210,7 +210,8 @@ class UserManagementTest extends TestCase
         $response = $this->actingAs($admin)
             ->get(route('users.show', $otherUser));
 
-        $response->assertForbidden();
+        // 404, not 403 — TenantScope scopes User to the actor's agency.
+        $response->assertNotFound();
     }
 
     // ─── EDIT / UPDATE USER ──────────────────────────────────────────

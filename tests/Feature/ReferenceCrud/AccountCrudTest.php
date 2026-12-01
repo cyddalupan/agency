@@ -352,16 +352,19 @@ class AccountCrudTest extends TestCase
             'parent_id' => null,
         ]);
 
+        // 404, not 403: TenantScope filters Account to the actor's agency, so
+        // route-model binding never finds another tenant's row. A 403 would
+        // confirm the record exists elsewhere; 404 leaks nothing.
         $this->actingAs($this->admin)
             ->get(route('accounts.edit', $account))
-            ->assertForbidden(403);
+            ->assertNotFound();
 
         $this->actingAs($this->admin)
             ->put(route('accounts.update', $account), ['name' => 'Hacked', 'type' => 'expense'])
-            ->assertForbidden(403);
+            ->assertNotFound();
 
         $this->actingAs($this->admin)
             ->delete(route('accounts.destroy', $account))
-            ->assertForbidden(403);
+            ->assertNotFound();
     }
 }

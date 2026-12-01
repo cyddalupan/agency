@@ -174,7 +174,10 @@ class UserActivationActivityTest extends TestCase
         $response = $this->actingAs($admin)
             ->put(route('users.activate', $otherUser));
 
-        $response->assertForbidden();
+        // 404, not 403: TenantScope filters User to the actor's agency, so
+        // route-model binding cannot find another tenant's row. Answering 403
+        // would confirm the row exists somewhere else; 404 reveals nothing.
+        $response->assertNotFound();
     }
 
     #[Test]
@@ -193,7 +196,8 @@ class UserActivationActivityTest extends TestCase
         $response = $this->actingAs($admin)
             ->put(route('users.suspend', $otherUser));
 
-        $response->assertForbidden();
+        // 404, not 403 — see admin_cannot_activate_user_from_other_agency.
+        $response->assertNotFound();
     }
 
     #[Test]
