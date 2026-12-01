@@ -565,7 +565,7 @@ class AgentReportController extends Controller
         $headers = ['Date', agent_header('Agent'), 'Applicant', 'Amount', 'Particular/Description'];
         $today = now()->toDateString();
         $sample = [
-            [$today, 'Juan Dela Cruz', 'Dela Cruz, Maria', '1500.00', 'Cash advance balance deduction'],
+            [$today, 'Juan Dela Cruz', 'Maria Dela Cruz', '1500.00', 'Cash advance balance deduction'],
             [$today, 'Juan Dela Cruz', '', '250.00', 'Uniform deduction'],
         ];
 

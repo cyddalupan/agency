@@ -60,6 +60,10 @@
             <p class="text-sm opacity-70 mb-3">
                 Columns: <strong>Date</strong>, <strong>{{ agent_term() }}</strong>, <strong>Applicant</strong>, <strong>Amount</strong>, <strong>Particular/Description</strong>.
                 Date blank = today. Applicant may be blank. Column order does not matter.
+                <br>
+                If a name contains a comma (for example <em>Dela Cruz, Maria</em>), put the whole
+                name in quotes — otherwise the comma is read as a column break and every amount
+                on that row lands in the wrong column.
             </p>
             <a href="{{ route('agent_report.deduction.bulk.template') }}" class="btn btn-outline btn-sm">⬇️ Download CSV template</a>
         </div>
