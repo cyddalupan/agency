@@ -65,4 +65,16 @@ return [
         'intval',
         explode(',', (string) env('AGENT_REPORT_USER_GRANTS', '273'))
     ))),
+
+    /*
+    | Per-user module DENIALS, the mirror of the grants above. Deny is
+    | evaluated first, so an id on both lists is denied.
+    |
+    |   AGENT_REPORT_USER_DENIES=259,266,264
+    | Default is empty — nobody is denied beyond what their tier already denies.
+    */
+    'agent_report_user_denies' => array_values(array_filter(array_map(
+        'intval',
+        explode(',', (string) env('AGENT_REPORT_USER_DENIES', ''))
+    ))),
 ];

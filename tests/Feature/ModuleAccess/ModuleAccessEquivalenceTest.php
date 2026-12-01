@@ -177,6 +177,62 @@ class ModuleAccessEquivalenceTest extends TestCase
     }
 
     /**
+     * Per-user DENY sits above per-user GRANT and above the tiers.
+     *
+     * Config is padded here with ids far outside any real fixture so a future
+     * developer cannot accidentally deny a seeded user by editing .env.
+     */
+    #[Test]
+    public function a_denied_user_loses_the_module_and_an_undenied_user_keeps_it(): void
+    {
+        $this->seedAgencies();
+
+        // agency 3 is `gulf` — agent_report is only carried there, finas and
+        // csdi, so the deny/grant comparison has to happen on a carrying agency.
+        $gulf = 3;
+
+        config(['mjolnir.agent_report_user_denies' => [99001, 99002]]);
+        config(['mjolnir.agent_report_user_grants' => [99002, 99003]]);
+
+        // Denied, and the operation tier would otherwise allow it.
+        $this->assertFalse(
+            ModuleAccess::allows('operation', 'agent_report', $gulf, 99001),
+            'a denied user must lose agent_report even on a tier that grants it'
+        );
+
+        // Deny beats grant: the user is on both lists.
+        $this->assertFalse(
+            ModuleAccess::allows('operation', 'agent_report', $gulf, 99002),
+            'deny must win when the same id is both granted and denied'
+        );
+
+        // An id not on the deny list keeps the tier behaviour.
+        $this->assertTrue(
+            ModuleAccess::allows('operation', 'agent_report', $gulf, 99004),
+            'a user outside the deny list must be unaffected'
+        );
+
+        // The grant still works on its own.
+        $this->assertTrue(
+            ModuleAccess::allows('processor', 'agent_report', $gulf, 99003),
+            'the existing grant path must stay intact'
+        );
+
+        // No user id: the deny stage cannot fire, so the matrix is unaffected.
+        $this->assertTrue(
+            ModuleAccess::allows('operation', 'agent_report', $gulf, null),
+            'a null user id must bypass the deny stage entirely'
+        );
+
+        // A different module is untouched by the agent_report deny list.
+        $this->assertSame(
+            ModuleAccess::allows('admin', 'applicants', null, null),
+            ModuleAccess::allows('admin', 'applicants', null, 99001),
+            'a deny entry for one module must not affect another module'
+        );
+    }
+
+    /**
      * Reverse direction: the recorded baseline must be the legacy code's
      * output, not this test's. The legacy allows() ladder is preserved
      * verbatim in tests/Support/LegacyModuleAccess.php (as

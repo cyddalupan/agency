@@ -28,6 +28,17 @@ final class ModuleGate
 {
     public static function allows(?string $userType, string $module, ?int $agencyId = null, ?int $userId = null): bool
     {
+        // Stage 0a: explicit per-user module DENIALS (config/mjolnir.php).
+        // Deny sits above grant on purpose: a user on both lists is denied,
+        // which is the safe reading when the two disagree.
+        // Note that 256 (ROSALYN) and 276 (Marfe) are deliberately NOT listed
+        // for agent_report — both are `processor`, which the tier denies
+        // already, so listing them would only make the config look busier
+        // than it is. (Cyd 2026-12-01.)
+        if ($userId !== null && self::userDenied($userId, $module)) {
+            return false;
+        }
+
         // Stage 0: explicit per-user module grants (config/mjolnir.php). These
         // sit above the tiers on purpose — the yves card grants the Agents
         // Report to ONE processor without changing what the processor tier
@@ -70,6 +81,21 @@ final class ModuleGate
         ];
 
         return in_array($userId, array_map('intval', $grants[$module] ?? []), true);
+    }
+
+    /**
+     * Is this exact account denied this module outright?
+     *
+     * Mirrors userGranted() so a second module needs one entry, not a new
+     * branch in the gate. Only agent_report has a per-user deny list today.
+     */
+    private static function userDenied(int $userId, string $module): bool
+    {
+        $denials = [
+            'agent_report' => (array) config('mjolnir.agent_report_user_denies', []),
+        ];
+
+        return in_array($userId, array_map('intval', $denials[$module] ?? []), true);
     }
 
     /**
