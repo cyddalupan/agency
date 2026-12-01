@@ -16,7 +16,7 @@
 <body>
     <h1>📊 Agency Accounting Report</h1>
     <div class="meta">
-        Generated {{ now()->format('Y-m-d H:i') }}
+        Generated @manila_now('Y-m-d H:i')
         @if($from) · From {{ $from->format('Y-m-d') }}@endif
         @if($to) · To {{ $to->format('Y-m-d') }}@endif
     </div>

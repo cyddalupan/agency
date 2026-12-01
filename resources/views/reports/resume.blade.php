@@ -351,7 +351,7 @@
     @endif
 
     <div class="footer">
-        {{ __('resume.generated_on', [], 'en') }} {{ now()->format('F d, Y') }}
+        {{ __('resume.generated_on', [], 'en') }} @manila_now('F d, Y')
         @if ($agency) &nbsp;•&nbsp; {{ $agency->name }} @endif
     </div>
 </div>
@@ -381,7 +381,7 @@
     @endif
 
     <div class="footer">
-        {{ __('resume.generated_on', [], 'en') }} {{ now()->format('F d, Y') }}
+        {{ __('resume.generated_on', [], 'en') }} @manila_now('F d, Y')
         @if ($agency) &nbsp;•&nbsp; {{ $agency->name }} @endif
     </div>
 </div>

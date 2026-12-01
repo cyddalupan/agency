@@ -19,7 +19,7 @@
 <body>
     <div class="header">
         <h1>Commission Statement</h1>
-        <p>Date: {{ now()->format('F d, Y') }}</p>
+        <p>Date: @manila_now('F d, Y')</p>
     </div>
 
     <table>

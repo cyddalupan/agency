@@ -28,7 +28,7 @@
             <div class="mb-4">
                 <label for="payment_date" class="block text-sm font-medium mb-1">Payment Date *</label>
                 <input type="date" name="payment_date" id="payment_date"
-                    value="{{ old('payment_date', now()->format('Y-m-d')) }}"
+                    value="{{ old('payment_date', \App\Support\Display::phNow('Y-m-d')) }}"
                     class="w-full border rounded-lg px-3 py-2 @error('payment_date') border-red-500 @enderror"
                     required>
                 @error('payment_date') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror

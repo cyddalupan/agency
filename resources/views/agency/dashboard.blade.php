@@ -22,9 +22,9 @@
                 </div>
             </div>
             <div class="mt-4 flex flex-wrap gap-2 text-sm opacity-75">
-                <span>📅 {{ now()->format('l, F j, Y') }}</span>
+                <span>📅 @manila_now('l, F j, Y')</span>
                 <span class="opacity-30">|</span>
-                <span>🕐 {{ now()->format('h:i A') }}</span>
+                <span>🕐 @manila_now('h:i A')</span>
             </div>
 
 

@@ -84,7 +84,7 @@
                     @foreach($receivable->attachments as $attachment)
                         <li>
                             <a href="{{ \App\Support\RequestAttachments::url($attachment->path) }}" target="_blank" class="link link-primary">{{ $attachment->original_name ?? basename($attachment->path) }}</a>
-                            <span class="opacity-50 text-xs">· added {{ $attachment->created_at?->format('M d, Y H:i') }}</span>
+                            <span class="opacity-50 text-xs">· added @phtime($attachment->created_at, 'M d, Y H:i')</span>
                         </li>
                     @endforeach
                 </ul>
@@ -115,7 +115,7 @@
                                 </td>
                                 <td>{{ $h->actor->name ?? '—' }}</td>
                                 <td>{{ $h->note ?? '—' }}</td>
-                                <td>{{ $h->created_at->format('M d, Y H:i') }}</td>
+                                <td>@phtime($h->created_at, 'M d, Y H:i')</td>
                             </tr>
                             @endforeach
                         </tbody>

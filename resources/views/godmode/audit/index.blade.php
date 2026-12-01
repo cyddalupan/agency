@@ -70,7 +70,7 @@
                     $isDelete = $audit->isDeletedAgencyEvent($event);
                 @endphp
                 <tr data-audit-row="{{ $event->id }}" data-agency="{{ $event->agency_id === null ? $agencyNoneValue : $event->agency_id }}">
-                    <td class="whitespace-nowrap">{{ $event->created_at?->format('Y-m-d H:i:s') ?? '—' }}</td>
+                    <td class="whitespace-nowrap">@phtime($event->created_at, 'Y-m-d H:i:s')</td>
                     <td data-actor="{{ $event->actor_user_id === null ? $actorNoneValue : $event->actor_user_id }}">
                         {{ $audit->actorName($event->actor) }}
                     </td>

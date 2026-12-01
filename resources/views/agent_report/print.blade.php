@@ -21,7 +21,7 @@
 <body>
     <h1>📊 {{ agent_term() }} Ledger</h1>
     <div class="sub">
-        Generated {{ $printedAt->format('M d, Y H:i') }}
+        Generated @phtime($printedAt, 'M d, Y H:i')
         @if($agentId) · Agent filter applied @endif
     </div>
 

@@ -158,7 +158,7 @@
                     <div class="flex items-center justify-between">
                         <span class="text-sm opacity-70">Acknowledged</span>
                         <span class="font-mono text-sm" id="acknowledged-at">
-                            {{ $complaint->acknowledged_at?->format('d M Y H:i') ?? 'not yet' }}
+                            @phtime($complaint->acknowledged_at, 'd M Y H:i')
                         </span>
                     </div>
 
@@ -173,7 +173,7 @@
                     <div class="flex items-center justify-between">
                         <span class="text-sm opacity-70">Resolved</span>
                         <span class="font-mono text-sm" id="resolved-at">
-                            {{ $complaint->resolved_at?->format('d M Y H:i') ?? 'not yet' }}
+                            @phtime($complaint->resolved_at, 'd M Y H:i')
                         </span>
                     </div>
 
@@ -202,7 +202,7 @@
                     </div>
                     <div class="flex items-center justify-between">
                         <span class="opacity-70">Logged</span>
-                        <span class="font-mono text-xs">{{ $complaint->created_at?->format('d M Y H:i') }}</span>
+                        <span class="font-mono text-xs">@phtime($complaint->created_at, 'd M Y H:i')</span>
                     </div>
                 </div>
             </div>

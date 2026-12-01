@@ -151,7 +151,7 @@
                                         </details>
                                     </td>
                                     <td class="whitespace-nowrap text-xs">
-                                        {{ $event->created_at?->format('M d, Y H:i:s') ?? '—' }}
+                                        @phtime($event->created_at, 'M d, Y H:i:s')
                                     </td>
                                     <td class="text-xs">
                                         {{ $event->actor?->surname && $event->actor?->name
@@ -205,7 +205,7 @@
                     <summary class="card-body p-3 cursor-pointer flex flex-row items-center gap-3 text-sm">
                         <span class="badge badge-sm badge-outline">{{ $event->action_label }}</span>
                         <span class="font-mono text-xs">{{ class_basename($event->subject_type) }} {{ $event->subject_label ?? ('#' . $event->subject_id) }}</span>
-                        <span class="opacity-60 text-xs ml-auto">{{ $event->created_at?->format('M d, Y H:i:s') }}</span>
+                        <span class="opacity-60 text-xs ml-auto">@phtime($event->created_at, 'M d, Y H:i:s')</span>
                     </summary>
                     <div class="card-body p-3 pt-0">
                         @if (count($keys) === 0)

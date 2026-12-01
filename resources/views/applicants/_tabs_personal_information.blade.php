@@ -547,7 +547,7 @@
                                     $subLabel = app_fra_options()[$subStatus] ?? $subStatus ?? '—';
                                 @endphp
                                 <tr>
-                                    <td class="whitespace-nowrap text-sm">{{ $entry->created_at?->format('M d, Y h:i A') ?? '—' }}</td>
+                                    <td class="whitespace-nowrap text-sm">@phtime($entry->created_at)</td>
                                     <td>
                                         <span class="badge badge-sm font-medium whitespace-nowrap" style="background-color: {{ $color }}20; color: {{ $color }}">{{ $label }}</span>
                                     </td>

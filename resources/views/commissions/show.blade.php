@@ -139,7 +139,7 @@
 
     <div class="card bg-base-100 shadow-sm">
         <div class="card-body flex-row items-center justify-between py-4">
-            <span class="text-sm opacity-60">Created {{ $commission->created_at->format('M d, Y \a\t g:i A') }}</span>
+            <span class="text-sm opacity-60">Created @phtime($commission->created_at, 'M d, Y \\a\\t g:i A')</span>
             <form action="{{ route('commissions.destroy', $commission) }}" method="POST"
                   onsubmit="return confirm('Delete this commission?')">
                 @csrf

@@ -192,7 +192,7 @@
                     @if ($nc->is_closed)
                         <div class="alert alert-success" id="nc-closed-notice">
                             <span>✅</span>
-                            <span class="text-sm">Closed {{ $nc->closed_at?->format('d M Y H:i') }} — every action was verified and its effectiveness reviewed.</span>
+                            <span class="text-sm">Closed @phtime($nc->closed_at, 'd M Y H:i') — every action was verified and its effectiveness reviewed.</span>
                         </div>
                     @elseif (! $canManage)
                         <p class="text-sm opacity-60" id="closure-readonly">Your role can audit this record but not close it.</p>

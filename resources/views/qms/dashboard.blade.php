@@ -18,7 +18,7 @@
             </div>
             <div class="text-right">
                 <div class="text-xs opacity-80 uppercase tracking-wide">As of</div>
-                <div class="font-mono font-bold" id="as-of">{{ $asOf->format('d M Y H:i') }}</div>
+                <div class="font-mono font-bold" id="as-of">@phtime($asOf, 'd M Y H:i')</div>
                 <div class="text-xs opacity-70">Period: {{ $period }}</div>
             </div>
         </div>
@@ -50,7 +50,7 @@
                     </div>
                     <div class="text-xs opacity-60">{{ $tile['hint'] }}</div>
                     <div class="text-[10px] opacity-50 mt-1">
-                        {{ $tile['period'] }} · as of {{ $tile['as_of']->format('H:i') }}
+                        {{ $tile['period'] }} · as of @phtime($tile['as_of'], 'H:i')
                     </div>
                 </div>
             </a>

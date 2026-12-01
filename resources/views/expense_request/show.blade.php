@@ -39,7 +39,7 @@
                             <a href="{{ \App\Support\RequestAttachments::url($attachment->path) }}" target="_blank" class="link link-primary">
                                 {{ $attachment->original_name ?? basename($attachment->path) }}
                             </a>
-                            <span class="opacity-50 text-xs">· added {{ $attachment->created_at?->format('M d, Y H:i') }}</span>
+                            <span class="opacity-50 text-xs">· added @phtime($attachment->created_at, 'M d, Y H:i')</span>
                         </li>
                     @endforeach
                 </ul>
@@ -138,7 +138,7 @@
                                 @if($h->from_status && $h->from_status === $h->to_status)
                                     <p class="text-sm">
                                         <strong>Edited</strong>
-                                        <span class="opacity-60">{{ $h->created_at?->format('M d, H:i') }}</span>
+                                        <span class="opacity-60">@phtime($h->created_at, 'M d, H:i')</span>
                                     </p>
                                 @else
                                     <p class="text-sm">
@@ -146,7 +146,7 @@
                                             <strong>{{ App\Models\ExpenseRequest::STATUS_LABELS[$h->from_status] ?? $h->from_status }}</strong> →
                                         @endif
                                         <strong>{{ App\Models\ExpenseRequest::STATUS_LABELS[$h->to_status] ?? $h->to_status }}</strong>
-                                        <span class="opacity-60">{{ $h->created_at?->format('M d, H:i') }}</span>
+                                        <span class="opacity-60">@phtime($h->created_at, 'M d, H:i')</span>
                                     </p>
                                 @endif
                                 <p class="text-xs opacity-70">Encoded by {{ $h->actor?->name ?? $h->actor?->username ?? '—' }}</p>

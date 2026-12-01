@@ -52,7 +52,7 @@
         <tbody>
             @forelse ($rows as $log)
                 <tr data-audit-row="{{ $log->id }}" data-agency="{{ $log->agency_id === null ? $agencyNoneValue : $log->agency_id }}">
-                    <td class="whitespace-nowrap">{{ $log->created_at?->format('Y-m-d H:i:s') ?? '—' }}</td>
+                    <td class="whitespace-nowrap">@phtime($log->created_at, 'Y-m-d H:i:s')</td>
                     <td data-actor="{{ $log->user_id === null ? $actorNoneValue : $log->user_id }}">
                         {{ $audit->actorName($log->user) }}
                     </td>

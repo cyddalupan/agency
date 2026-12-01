@@ -12,7 +12,9 @@ use Illuminate\Database\Console\Migrations\RefreshCommand;
 use Illuminate\Database\Console\Migrations\ResetCommand;
 use Illuminate\Database\Console\Migrations\MigrateMakeCommand;
 use Illuminate\Foundation\Console\EnvironmentCommand;
+use App\Support\Display;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -33,6 +35,25 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Timestamp display in Philippine time. Storage stays UTC; only the
+        // rendering edge converts (card 6b0ee1d9). Usage in Blade:
+        //   @phtime($model->created_at)
+        //   @phtime($model->created_at, 'M d, Y H:i')
+        //   @manila_now          -> now, Manila
+        Blade::directive('phtime', function (string $expression) {
+            $parts = preg_split('/,(?![^()]*\))/', $expression, 2);
+            $when = trim($parts[0]);
+            $fmt = isset($parts[1]) ? trim($parts[1]) : "'M d, Y g:i A'";
+
+            return '<?php echo e(\App\Support\Display::phTime('.$when.', '.$fmt.')); ?>';
+        });
+
+        Blade::directive('manila_now', function (string $expression) {
+            $fmt = trim($expression) !== '' ? trim($expression) : "'M d, Y g:i A'";
+
+            return '<?php echo e(\App\Support\Display::phNow('.$fmt.')); ?>';
+        });
+
         // Register Brevo API mail transport (port 587 blocked on this server)
         $this->app->make('mail.manager')->extend('brevo', function () {
             $apiKey = config('mail.mailers.brevo.api_key', env('BREVO_API_KEY'));

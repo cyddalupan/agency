@@ -204,7 +204,7 @@
                             <div style="font-size:12px;">{{ trim(strip_tags(View::yieldContent('title'))) }}</div>
                         </div>
                         <div style="font-size:10px;text-align:right;">
-                            <div>Printed {{ now()->format('M d, Y H:i') }}</div>
+                            <div>Printed @manila_now('M d, Y H:i')</div>
                             @if (print_header_filters())
                                 <div>Filters — {{ print_header_filters() }}</div>
                             @endif

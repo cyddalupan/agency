@@ -36,7 +36,7 @@
                 @endif
             </div>
         </div>
-        <div class="sub">Generated {{ $printedAt->format('M d, Y H:i') }}<br>Currency: USD converted at {{ number_format($usdToPhp, 2) }} PHP/USD</div>
+        <div class="sub">Generated @phtime($printedAt, 'M d, Y H:i')<br>Currency: USD converted at {{ number_format($usdToPhp, 2) }} PHP/USD</div>
     </div>
 
     @php
@@ -267,7 +267,7 @@
     <div class="note">
         Balance / Net Payable = Total Cash Advance + Total Backout and Repat − Total Receivable (AR) + Total Return Payment − Total Payment ·
         Released Commission transactions only (Return rows are displayed on the Return Payment table and excluded from the Total Commission) ·
-        Generated {{ $printedAt->format('M d, Y H:i') }} · {{ $agent->name }}
+        Generated @phtime($printedAt, 'M d, Y H:i') · {{ $agent->name }}
     </div>
 </body>
 </html>

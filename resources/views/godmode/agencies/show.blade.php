@@ -65,7 +65,7 @@
                 <dt class="opacity-60">Contact person</dt><dd class="col-span-2">{{ $agency->contact_person ?: '—' }}</dd>
                 <dt class="opacity-60">City</dt><dd class="col-span-2">{{ $agency->city ?: '—' }}</dd>
                 <dt class="opacity-60">Address</dt><dd class="col-span-2">{{ $agency->address ?: '—' }}</dd>
-                <dt class="opacity-60">Created</dt><dd class="col-span-2">{{ $agency->created_at?->format('d/m/Y H:i') }}</dd>
+                <dt class="opacity-60">Created</dt><dd class="col-span-2">@phtime($agency->created_at, 'd/m/Y H:i')</dd>
             </dl>
 
             <h3 class="font-semibold text-sm mt-4">Payload (read-only)</h3>
@@ -89,7 +89,7 @@
                 <div class="border-b border-base-300 pb-2 mb-2 text-sm" data-audit-id="{{ $event->id }}">
                     <div class="flex items-center justify-between gap-2">
                         <span class="font-semibold">{{ $event->action_label }}</span>
-                        <span class="text-xs opacity-60">{{ $event->created_at?->format('d/m/Y H:i') }}</span>
+                        <span class="text-xs opacity-60">@phtime($event->created_at, 'd/m/Y H:i')</span>
                     </div>
                     <div class="text-xs opacity-70">
                         by {{ $event->actor?->username ?: ($event->actor?->email ?: 'system') }}
@@ -119,7 +119,7 @@
             @forelse ($activity as $row)
                 <div class="text-sm border-b border-base-300 pb-1 mb-1">
                     {{ $row->description ?: $row->action }}
-                    <span class="text-xs opacity-60">· {{ $row->created_at?->format('d/m/Y H:i') }}</span>
+                    <span class="text-xs opacity-60">· @phtime($row->created_at, 'd/m/Y H:i')</span>
                 </div>
             @empty
                 <p class="text-sm opacity-60">No activity in this agency.</p>

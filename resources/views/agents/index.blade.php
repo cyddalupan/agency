@@ -140,7 +140,7 @@
                                 @endif
                             </td>
                             <td>{{ $agent->creator?->full_name ?? $agent->creator?->name ?? '—' }}</td>
-                            <td class="whitespace-nowrap">{{ $agent->created_at?->format('M d, Y g:i A') ?? '—' }}</td>
+                            <td class="whitespace-nowrap">@phtime($agent->created_at)</td>
                             <td>
                                 <div class="flex items-center gap-1">
                                     <a href="{{ route('agents.edit', $agent) }}" class="btn btn-ghost btn-xs">✏️ Edit</a>
