@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Applicant;
 
+use App\Models\Agency;
 use App\Models\Applicant;
 use App\Models\StatusCode;
 use App\Models\User;
@@ -16,15 +17,24 @@ class ApplicantIndexChipHighlightTest extends TestCase
 
     private User $user;
 
+    private Agency $agency;
+
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->user = User::factory()->create(['user_type' => 'admin']);
+        // A real agency, and the user belongs to it. TenantScope filters every
+        // tenant model by the acting user's agency; a user with no agency_id
+        // binds no tenant and the scope returns nothing.
+        $this->agency = Agency::factory()->create();
+        $this->user = User::factory()->create([
+            'user_type' => 'admin',
+            'agency_id' => $this->agency->id,
+        ]);
         $this->seed(StatusCodesSeeder::class);
 
-        Applicant::factory()->count(5)->create(['status_code' => 0]); // Pending
-        Applicant::factory()->count(3)->create(['status_code' => 1]); // For Interview
+        Applicant::factory()->count(5)->create(['status_code' => 0, 'agency_id' => $this->agency->id]); // Pending
+        Applicant::factory()->count(3)->create(['status_code' => 1, 'agency_id' => $this->agency->id]); // For Interview
     }
 
     #[Test]
