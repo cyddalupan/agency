@@ -845,7 +845,13 @@ class GodReceivableService
             return '—';
         }
 
-        return '₱'.number_format($this->toCents($value) / 100, 2);
+        // Sign outside the symbol, per card 6b0729b8: -₱12.30, never ₱-12.30.
+        // number_format already places the minus, so prefixing ₱ unconditionally
+        // produced the wrong one for every negative amount.
+        $cents = $this->toCents($value);
+        $amount = number_format(abs($cents) / 100, 2);
+
+        return ($cents < 0 ? '-' : '').'₱'.$amount;
     }
 
     /**
