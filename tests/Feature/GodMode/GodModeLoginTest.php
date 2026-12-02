@@ -172,9 +172,16 @@ class GodModeLoginTest extends TestCase
         // Password matches the factory default so the web login can be real.
         $god = $this->god(['password' => 'password']);
 
-        $this->realWebLogin($god);
-        $this->assertTrue(auth('web')->check(), 'sanity: the web login must have succeeded');
+        // Card 6b0420a205f32d19776021d4 made this stronger than it used to be.
+        // The web login does NOT succeed for an agency-less super_admin: an
+        // operator has no tenant, so AuthController refuses to create a web
+        // session at all and points them at the god door instead. "A web login
+        // must never satisfy auth:godmode" is now guaranteed one step earlier,
+        // by there being no web login.
+        $this->post('/login', ['email' => $god->email, 'password' => 'password'])
+            ->assertRedirect(route('godmode.login'));
 
+        $this->assertFalse(auth('web')->check(), 'an operator must not get a web session');
         $this->assertFalse(auth('godmode')->check(), 'a web login must never satisfy auth:godmode');
 
         $this->get(route('godmode.dashboard'))->assertRedirect('/godmode/login');

@@ -128,8 +128,17 @@ class GodModeAuditTest extends TestCase
 
         $page = $this->get(route('godmode.audit.index'))->assertOk();
         $page->assertSee('Audit trail');
-        $page->assertSeeInOrder(['Dashboard', 'Agencies', 'Payments', 'Audit']);
+
+        // Cyd, 2026-11-26: the console became the village. There is no
+        // navigation bar any more — each screen is reached as a modal from the
+        // village, and until a screen has its modal the route stays reachable
+        // but is deliberately not linked. So the old "Dashboard, Agencies,
+        // Payments, Audit, in that order" assertion describes chrome that was
+        // removed on purpose. What still has to hold is that the screen serves
+        // its own content at its own URL, which is what the route check below
+        // is for.
         $page->assertSee(route('godmode.audit.index'), false);
+        $this->get(route('godmode.dashboard'))->assertOk();
 
         $this->get(route('godmode.audit.sensitive'))->assertOk();
     }
@@ -340,11 +349,25 @@ class GodModeAuditTest extends TestCase
             'subject_label' => 'Doomed Agency',
         ]);
 
-        // Criterion 9 says: run the command, do not fake its output. The test
-        // database is the disposable environment (`:memory:`); the live
-        // database is never touched by this test.
-        $this->assertSame('sqlite', DB::getDriverName());
-        $this->assertSame(':memory:', (string) config('database.connections.sqlite.database'));
+        // Criterion 9 says: run the command, do not fake its output. That is
+        // only safe because this test's database is disposable, so prove it
+        // before deleting anything. Two disposable targets exist: SQLite
+        // `:memory:` and the MySQL scratch database the CI config points at
+        // (zz_landas_test). Anything else — in particular the production
+        // schema — is a hard stop, not a skip.
+        $driver = DB::getDriverName();
+        $database = (string) DB::connection()->getDatabaseName();
+
+        if ($driver === 'sqlite') {
+            $this->assertSame(':memory:', (string) config('database.connections.sqlite.database'));
+        } else {
+            $this->assertSame('mysql', $driver);
+            $this->assertStringContainsString(
+                'zz_',
+                $database,
+                "Refusing to hard-delete an agency against '{$database}': not a scratch database."
+            );
+        }
 
         $exit = Artisan::call('agencies:remove-empty', [
             'agency' => $marked->id,
