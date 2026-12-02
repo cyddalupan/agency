@@ -247,4 +247,57 @@ class ApplicantBulkUploadTest extends TestCase
         $response->assertSessionHas('success');
         $this->assertNotNull(Applicant::where('first_name', 'Eve')->first());
     }
+
+    /**
+     * Card 404 (2026-12-02). 119 applicant names in production carried U+FFFD
+     * where a Ñ belongs, because a Windows-1252 file was read as UTF-8. The
+     * name looks fine in a list but the Previous Payment importer matches by
+     * exact string, so it could never be matched.
+     */
+    #[Test]
+    public function bulk_import_rejects_a_name_containing_the_replacement_character(): void
+    {
+        $csv = "First Name,Last Name\n"
+            ."Anabel,PARRE\u{FFFD}AS\n";
+
+        $response = $this->uploadCsv($csv);
+
+        $response->assertSessionHas('bulk_errors');
+        $errors = collect(session('bulk_errors'))->flatMap(fn ($e) => $e['errors'] ?? [])->implode(' ');
+
+        $this->assertStringContainsString('Last Name', $errors, 'the message must name the field');
+        $this->assertStringContainsString('U+FFFD', $errors, 'the message must name the defect');
+        $this->assertStringContainsString('typed as Ñ', $errors, 'the message must name the fix');
+
+        $this->assertDatabaseCount('applicants', 0);
+    }
+
+    #[Test]
+    public function bulk_import_rejects_the_character_in_the_first_name(): void
+    {
+        $csv = "First Name,Last Name\n"
+            ."Ni\u{FFFD}a,Rosal\n";
+
+        $response = $this->uploadCsv($csv);
+
+        $response->assertSessionHas('bulk_errors');
+        $errors = collect(session('bulk_errors'))->flatMap(fn ($e) => $e['errors'] ?? [])->implode(' ');
+
+        $this->assertStringContainsString('First Name', $errors);
+        $this->assertDatabaseCount('applicants', 0);
+    }
+
+    #[Test]
+    public function bulk_import_accepts_a_real_Ñ_and_keeps_it(): void
+    {
+        $csv = "First Name,Last Name\n"
+            ."Anabel,PARREÑAS\n";
+
+        $response = $this->uploadCsv($csv);
+
+        $response->assertRedirect(route('applicants.index'));
+        $response->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('applicants', ['last_name' => 'PARREÑAS']);
+    }
 }

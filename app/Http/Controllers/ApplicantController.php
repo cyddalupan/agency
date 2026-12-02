@@ -283,9 +283,13 @@ class ApplicantController extends Controller
         $this->validateCustomFields($request, 'Applicant');
 
         $validated = $request->validate([
-            'first_name' => 'required|string|max:255',
-            'last_name' => 'required|string|max:255',
-            'middle_name' => 'nullable|string|max:255',
+            // U+FFFD is the replacement character left when a Windows-1252
+            // file is read as UTF-8 — every Ñ becomes it. It is invisible in a
+            // list but breaks exact-name matching in the Previous Payment
+            // importer, so refuse it at the door. (Card 404, 2026-12-02.)
+            'first_name' => ['required','string','max:255', new \App\Rules\NoBrokenCharacter('First Name')],
+            'last_name' => ['required','string','max:255', new \App\Rules\NoBrokenCharacter('Last Name')],
+            'middle_name' => ['nullable','string','max:255', new \App\Rules\NoBrokenCharacter('Middle Name')],
             'suffix' => 'nullable|string|max:50',
             'email' => 'nullable|email|max:255',
             'contact' => 'nullable|string|max:50',
@@ -601,6 +605,19 @@ class ApplicantController extends Controller
 
             $middle = trim((string) ($d['middle_name'] ?? ''));
             $suffix = trim((string) ($d['suffix'] ?? ''));
+            // Measured 2026-12-02: 119 applicant names carried U+FFFD where a
+            // "Ñ" belongs — a Windows-1252 file read as UTF-8 turns every Ñ
+            // into the replacement character. The damage is silent: the name
+            // looks plausible in a list, but the Previous Payment importer
+            // matches names by exact string and lowercases without folding
+            // accents, so "PARRE\u{FFFD}AS" can never match a CSV row reading
+            // "PARREÑAS". Reject the row and name the field and the fix.
+            foreach (['First Name' => $first, 'Middle Name' => $middle, 'Last Name' => $last] as $fieldLabel => $fieldValue) {
+                if ($fieldValue !== '' && preg_match('/\x{FFFD}/u', $fieldValue)) {
+                    $rowErrors[] = "{$fieldLabel} '{$fieldValue}' contains a broken character (U+FFFD). "
+                        . 'Re-save the file as UTF-8; a lost Ñ should be typed as Ñ.';
+                }
+            }
             $gender = trim((string) ($d['gender'] ?? ''));
             $email = mb_strtolower(trim((string) ($d['email'] ?? '')));
             $contact = trim((string) ($d['contact'] ?? ''));
@@ -1269,9 +1286,13 @@ class ApplicantController extends Controller
         $this->validateCustomFields($request, 'Applicant');
 
         $validated = $request->validate([
-            'first_name' => 'required|string|max:255',
-            'last_name' => 'required|string|max:255',
-            'middle_name' => 'nullable|string|max:255',
+            // U+FFFD is the replacement character left when a Windows-1252
+            // file is read as UTF-8 — every Ñ becomes it. It is invisible in a
+            // list but breaks exact-name matching in the Previous Payment
+            // importer, so refuse it at the door. (Card 404, 2026-12-02.)
+            'first_name' => ['required','string','max:255', new \App\Rules\NoBrokenCharacter('First Name')],
+            'last_name' => ['required','string','max:255', new \App\Rules\NoBrokenCharacter('Last Name')],
+            'middle_name' => ['nullable','string','max:255', new \App\Rules\NoBrokenCharacter('Middle Name')],
             'suffix' => 'nullable|string|max:50',
             'email' => 'nullable|email|max:255',
             'contact' => 'nullable|string|max:50',
