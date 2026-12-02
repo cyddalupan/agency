@@ -434,6 +434,18 @@ class AgentController extends Controller
                 $rowErrors[] = "Name '{$name}' contains ' | '. The name cell must hold only "
                     . 'the agent name — remove the role, branch or date after the bar, '
                     . 'for example "ANA MARIA ARSENIO | 10/13/2026" becomes "ANA MARIA ARSENIO".';
+            } elseif (preg_match('/[\s\-]+\(?\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\)?\s*$/', $name)) {
+                // Measured 2026-12-02: 10 more agent names carried a bare date
+                // suffix with no bar — "JONATHAN ALBERCA - 15-04-25", "CARLA
+                // SAPA 09/09/2026" — so the `" | "` check above never matched
+                // them. Same defect, same consequence: the name is not the
+                // person's name and the Previous Payment importer, which
+                // matches exactly, can never find it. Name the value and the
+                // fix rather than storing a name nobody can match.
+                $clean = rtrim(preg_replace('/[\s\-]+\(?\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2,4}\)?\s*$/', '', $name));
+                $rowErrors[] = "Name '{$name}' ends with a date. The name cell must hold only "
+                    . "the agent name — remove the date, for example \"{$name}\" "
+                    . "becomes \"{$clean}\".";
             }
 
             // Email: optional (Toybits 2026-10-06 — mirrors the create form).
