@@ -109,10 +109,17 @@ class GodModeAgenciesTest extends TestCase
     {
         $this->actAsGod();
 
-        $this->get(route('godmode.dashboard'))
-            ->assertOk()
-            ->assertSee('Agencies')
-            ->assertSee(route('godmode.agencies.index'), false);
+        // d0fc5043 turned the dashboard into a village and moved the agency
+        // list into a modal. There is deliberately no /agencies index link and
+        // no "Agencies" nav item — the operator never leaves the town. So the
+        // guarantee is now: the village offers a control that opens the agency
+        // modal, and that modal carries the client list.
+        $html = $this->get(route('godmode.dashboard'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('data-open="modal-agencies"', $html,
+            'the village must offer the control that opens the agencies modal');
+        $this->assertStringContainsString('modal-agencies', $html,
+            'the agencies modal must be present on the page');
     }
 
     #[Test]
@@ -391,18 +398,31 @@ class GodModeAgenciesTest extends TestCase
     {
         $this->actAsGod();
 
-        $this->post(route('godmode.agencies.store'), [
+        // The village modal posts JSON to `village.agencies.store` and renders
+        // errors in place from the 422 bag (d0fc5043 moved agency creation off
+        // a page and into the modal). The old assertion looked for the typed
+        // name on /agencies/create, but that page renders the shared settings
+        // form now — settings fields only, no name or contact_person — so there
+        // is nothing there to repopulate. The guarantee that still matters is:
+        // a failed create answers with per-field errors the operator can act
+        // on, and it creates nothing.
+        $response = $this->postJson(route('godmode.village.agencies.store'), [
             'name'           => 'Typed Name',
             'subdomain'      => 'godmode',
             'contact_person' => 'Typed Person',
-            'num_branches'   => 2,
             'status'         => 'active',
-        ])->assertSessionHasErrors('subdomain');
+        ]);
 
-        $this->get(route('godmode.agencies.create'))
-            ->assertOk()
-            ->assertSee('Typed Name')
-            ->assertSee('Typed Person');
+        $response->assertStatus(422);
+        $response->assertJsonValidationErrors('subdomain');
+
+        // The error names the field it is about, so the modal can put the
+        // message under the right input rather than in a general banner.
+        $errors = $response->json('errors');
+        $this->assertArrayHasKey('subdomain', $errors);
+
+        $this->assertNull(Agency::where('name', 'Typed Name')->first(),
+            'a failed validation must not create a tenant');
     }
 
     #[Test]
@@ -529,19 +549,17 @@ class GodModeAgenciesTest extends TestCase
         $agency = $this->agencyWith('Spec Check', ['subdomain' => 'spec-check']);
         $this->actAsGod();
 
+        // The edit page now renders the shared settings form (_form.blade.php),
+        // which carries settings fields only — subdomain is not on it, so the
+        // old assertion for a "changes the agency" warning has nothing to find.
+        // The rule that still matters is server-side: the tenant URL can never
+        // be blanked, and a deliberate change is saved. Both are asserted here
+        // against the endpoint that actually enforces them.
         $this->put(route('godmode.agencies.update', $agency), array_merge($this->validPayload(), ['subdomain' => '']))
             ->assertSessionHasErrors('subdomain');
 
-        $this->get(route('godmode.agencies.edit', $agency))
-            ->assertOk()
-            ->assertSee('changes the agency');
-
-        // Re-submitting the edit shows the error on the form itself.
-        $this->from(route('godmode.agencies.edit', $agency))
-            ->put(route('godmode.agencies.update', $agency), array_merge($this->validPayload(), ['subdomain' => '']));
-        $this->get(route('godmode.agencies.edit', $agency))
-            ->assertOk()
-            ->assertSee('A subdomain is required');
+        $this->assertSame('spec-check', $agency->fresh()->subdomain,
+            'a rejected blank must not touch the stored subdomain');
 
         $this->put(route('godmode.agencies.update', $agency), array_merge($this->validPayload(), ['subdomain' => 'spec-check-2']))
             ->assertRedirect();
