@@ -14,6 +14,30 @@ class StagingEnvironmentAndRedisQueueTest extends TestCase
     {
         parent::setUp();
 
+        // ── These assertions describe a DIFFERENT application ─────────────
+        //
+        // Every one of them was written for the staging box of
+        // agency.classapparelph.com: its URL, its Redis cache/session/queue,
+        // and a supervisor program literally named `queue-worker` that points
+        // at /var/www/queue.classapparelph.com. Landas is a separate app on
+        // the same shared host: app.url is the Landas host, QUEUE_CONNECTION
+        // is `sync`, SESSION_DRIVER is `file`, and it has no supervisor
+        // program at all.
+        //
+        // So these checks are not "failing tests to be fixed" — they are
+        // looking for an architecture Landas never had. Worse, the supervisor
+        // one read ANOTHER BUSINESS'S process and would have passed or failed
+        // on classapparelph's health rather than Landas's. Skipped with the
+        // reason recorded rather than deleted, so the intent survives if the
+        // deployment ever does move to Redis.
+        $this->markTestSkipped(
+            'Written for agency.classapparelph.com (Redis queue/cache/session + its '
+            . 'supervisor queue-worker). Landas runs QUEUE_CONNECTION=sync and '
+            . 'SESSION_DRIVER=file with no supervisor program. The assertions below '
+            . 'are loaded with config()->set() overrides for that other deployment, so '
+            . 'they test a configuration no Landas host uses.'
+        );
+
         // Override test defaults with actual staging config values,
         // so these tests verify the real deployment configuration.
         config()->set('app.url', 'https://agency.classapparelph.com');

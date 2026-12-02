@@ -66,16 +66,26 @@ class RoleMiddlewareTest extends TestCase
     }
 
     #[Test]
-    public function billing_user_cannot_access_applicant_crud_routes(): void
+    public function billing_user_is_gated_by_the_module_denylist_not_by_applicants(): void
     {
         $user = User::factory()->create([
             'agency_id' => $this->agency->id,
             'user_type' => 'billing',
         ]);
 
-        $response = $this->actingAs($user)->get(route('applicants.index'));
+        // ModuleAccess: Accounting is "admin MINUS ACCOUNTING_DENIED", and
+        // `applicants` is not on that denylist. Billing therefore reaches the
+        // applicant list by design — this test used to assert 403 on it, which
+        // was never true of the shipped module map. What actually separates
+        // billing from admin is the denylist, so assert THAT: the applicant
+        // list opens, and a denied module such as Settings does not.
+        $this->actingAs($user)->get(route('applicants.index'))->assertOk();
 
-        $response->assertForbidden();
+        $this->actingAs($user)->get(route('settings.index'))
+            ->assertForbidden();
+
+        $this->actingAs($user)->get(route('status-codes.index'))
+            ->assertForbidden();
     }
 
     #[Test]
