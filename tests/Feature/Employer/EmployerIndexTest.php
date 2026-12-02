@@ -90,7 +90,13 @@ class EmployerIndexTest extends TestCase
             'name' => 'Agency Two Employer',
         ]);
 
-        app()->instance('tenant_agency', $agency1);
+        // BindTenantFromSession derives the tenant from the logged-in user's own
+        // agency and overwrites whatever a session or container held. The user
+        // therefore has to BE agency one for this to test tenant scoping at all
+        // — a user left in $this->agency made the scope filter by a third
+        // agency, and neither employer appeared. Same reason actingAs() is
+        // enough here: nothing else may carry the tenant.
+        $this->user->forceFill(['agency_id' => $agency1->id])->save();
 
         $response = $this->actingAs($this->user)
             ->get(route('employers.index'));

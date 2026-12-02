@@ -90,7 +90,11 @@ class MarketingAgencyIndexTest extends TestCase
             'name' => 'Agency Two Marketing',
         ]);
 
-        app()->instance('tenant_agency', $agency1);
+        // BindTenantFromSession takes the tenant from the logged-in user's own
+        // agency and overwrites a container binding set here, so the user must
+        // BE agency one. Left in $this->agency, the scope filtered by a third
+        // agency and neither row was visible.
+        $this->user->forceFill(['agency_id' => $agency1->id])->save();
 
         $response = $this->actingAs($this->user)
             ->get(route('marketing-agencies.index'));

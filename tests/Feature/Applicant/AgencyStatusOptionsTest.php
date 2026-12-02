@@ -103,7 +103,16 @@ class AgencyStatusOptionsTest extends TestCase
     public function status_update_saves_employer_id(): void
     {
         $emp = Employer::factory()->create(['agency_id' => $this->agency->id]);
-        $a = $this->applicant();
+        // applicant() seeds status_code 0, and updateStatus() deliberately
+        // short-circuits a re-save of the SAME status ("Applicant status
+        // unchanged") so a no-op write cannot rewrite fields or log a 0->0
+        // history row. Sending status_code 0 here therefore never reached the
+        // update, and employer_id was correctly left alone. Start the applicant
+        // on a different status so this exercises the save it names.
+        $a = Applicant::factory()->create([
+            'agency_id' => $this->agency->id,
+            'status_code' => 35,
+        ]);
 
         $resp = $this->actingAs($this->user)->from(route('applicants.show', $a))->patch(
             route('applicants.status', $a),

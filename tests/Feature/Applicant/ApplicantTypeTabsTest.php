@@ -4,6 +4,7 @@ namespace Tests\Feature\Applicant;
 
 use App\Models\Agency;
 use App\Models\Applicant;
+use App\Models\Position;
 use App\Models\User;
 use Database\Seeders\StatusCodesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -46,14 +47,26 @@ class ApplicantTypeTabsTest extends TestCase
 
     private function seedApplicants(Agency $agency): void
     {
+        // The SKILLED counter does NOT read applicant_type. Cyd, 2026-11-26:
+        // "SKILLED tab - display only the list of applicants with Skilled
+        // Positions", and Applicant::scopeOfType enforces exactly that, because
+        // 'skilled' is the creation-time DEFAULT on applicant_type (4,061 rows
+        // carry it, only 104 hold a skilled position). So a fixture that only
+        // sets the type lands in `all` and in neither tab — as it should. Give
+        // the seeded rows a position of the right category instead.
+        $skilledPosition = Position::factory()->create(['category' => Position::CATEGORY_SKILLED]);
+        $householdPosition = Position::factory()->create(['category' => Position::CATEGORY_HOUSEHOLD]);
+
         Applicant::factory()->count(3)->create([
             'agency_id'      => $agency->id,
             'applicant_type' => Applicant::TYPE_SKILLED,
+            'position_id'    => $skilledPosition->id,
             'status_code'    => 45,
         ]);
         Applicant::factory()->count(2)->create([
             'agency_id'      => $agency->id,
             'applicant_type' => Applicant::TYPE_HOUSEHOLD,
+            'position_id'    => $householdPosition->id,
             'status_code'    => 45,
         ]);
     }
