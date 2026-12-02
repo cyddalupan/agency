@@ -179,8 +179,12 @@ class AiAssistantController extends Controller
                 $bindings['first'] = '%' . $parts[0] . '%';
                 $bindings['last'] = '%' . $parts[1] . '%';
             } else {
-                $sql = 'SELECT id, first_name, middle_name, last_name, email, contact, status_code, created_at FROM applicants WHERE agency_id = :agency_id AND (first_name LIKE :name OR last_name LIKE :name) ORDER BY created_at DESC';
-                $bindings['name'] = '%' . $name . '%';
+                $sql = 'SELECT id, first_name, middle_name, last_name, email, contact, status_code, created_at FROM applicants WHERE agency_id = :agency_id AND (first_name LIKE :name_first OR last_name LIKE :name_last) ORDER BY created_at DESC';
+                // MySQL with emulated prepares off rejects ONE named parameter
+                // bound twice (SQLSTATE HY093, Invalid parameter number), so a
+                // single-word name search 500'd. Two parameters, same value.
+                $bindings['name_first'] = '%' . $name . '%';
+                $bindings['name_last']  = '%' . $name . '%';
             }
             return [
                 'sql'         => $sql,
@@ -212,8 +216,9 @@ class AiAssistantController extends Controller
         // Detect free-text name search (e.g. "applicants named Alice")
         if (preg_match('/\b(named|called)\s+([A-Za-z]+)/', $query, $m)) {
             $searchName = $m[2];
-            $sql = 'SELECT id, first_name, middle_name, last_name, email, contact, status_code, created_at FROM applicants WHERE agency_id = :agency_id AND (first_name LIKE :name OR last_name LIKE :name) ORDER BY created_at DESC';
-            $bindings['name'] = '%' . $searchName . '%';
+            $sql = 'SELECT id, first_name, middle_name, last_name, email, contact, status_code, created_at FROM applicants WHERE agency_id = :agency_id AND (first_name LIKE :name_first OR last_name LIKE :name_last) ORDER BY created_at DESC';
+            $bindings['name_first'] = '%' . $searchName . '%';
+            $bindings['name_last']  = '%' . $searchName . '%';
             return [
                 'sql'         => $sql,
                 'bindings'    => $bindings,
