@@ -64,6 +64,20 @@ class ExpenseRequestReferenceRaceTest extends TestCase
     {
         parent::setUp();
 
+        // This file proves the fix at SQLite's seams: it captures `lockForUpdate`
+        // in the emitted SQL and inspects the index with PRAGMA, neither of which
+        // exists on MySQL (Laravel omits the clause differently and MySQL has no
+        // PRAGMA). Run as-is against the MySQL scratch DB, the four seam tests
+        // fail for the wrong reason — they are checking a dialect the file does
+        // not model. The MySQL half is its own file,
+        // ExpenseRequestReferenceIndexMysqlTest, which runs the real DDL probe.
+        if (DB::connection()->getDriverName() !== 'sqlite') {
+            $this->markTestSkipped(
+                'SQLite seam test: captures lockForUpdate in emitted SQL and reads PRAGMA. '
+                . 'The MySQL index is verified by ExpenseRequestReferenceIndexMysqlTest.'
+            );
+        }
+
         $this->agency = Agency::factory()->create();
         $this->admin = User::factory()->create([
             'agency_id' => $this->agency->id,

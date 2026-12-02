@@ -145,7 +145,15 @@ class OperatorWebLoginTest extends TestCase
     {
         $operator = $this->operator();
 
-        $response = $this->actingAs($operator)->get(route('dashboard'));
+        // NOT actingAs(). `be()` calls setUser() directly, which skips the
+        // refusing user provider entirely, so `$guard->check()` is true and
+        // EnsureNoOperatorWebSession bails — the test would assert the
+        // middleware does nothing. A real session id is what a stale pre-fix
+        // browser actually carries, and it is the path the middleware exists
+        // for.
+        $response = $this->withSession([
+            'login_web_' . sha1(\Illuminate\Auth\SessionGuard::class) => $operator->id,
+        ])->get(route('dashboard'));
 
         // 500 is the bug; assert the exact redirect.
         $response->assertRedirect(route('godmode.login'));
@@ -159,9 +167,10 @@ class OperatorWebLoginTest extends TestCase
         // An active agency exists — the fix must not bind it to an operator.
         Agency::factory()->create(['status' => 'active']);
 
-        $this->actingAs($operator)
-            ->withSession([])
-            ->get('/applicants')
+        // Real session id, not actingAs() — see the note in AC3 above.
+        $this->withSession([
+            'login_web_' . sha1(\Illuminate\Auth\SessionGuard::class) => $operator->id,
+        ])->get('/applicants')
             ->assertRedirect(route('godmode.login'));
 
         $this->assertGuest('web');
@@ -251,7 +260,12 @@ class OperatorWebLoginTest extends TestCase
         Applicant::factory()->count(3)->create(['agency_id' => $agencyA->id]);
         Applicant::factory()->count(4)->create(['agency_id' => $agencyB->id]);
 
-        $this->actingAs($adminA);
+        // A real tenant request carries the bound agency in the session
+        // (BindTenantFromSession). actingAs() does not set it, so without this
+        // the scope cannot answer "who is the tenant?" and throws — which would
+        // test the unbound path, not the scoping this test is about.
+        $this->actingAs($adminA)->withSession(['tenant_agency_id' => $agencyA->id]);
+        app()->instance('tenant_agency', $agencyA);
 
         $this->assertSame(3, Applicant::count(), 'a tenant request saw another agency\'s rows');
         $this->assertSame(
@@ -305,7 +319,11 @@ class OperatorWebLoginTest extends TestCase
         // rule) already answers "no filter" for this guard, and god screens
         // only ever run on the main host behind auth:godmode. Asserted here so
         // the decision fails loudly if either half is ever removed.
-        $this->assertFalse(
+        // The attribute is absent, not set-to-false: nothing ever writes it on
+        // this path. assertFalse() demanded a strict boolean and failed on null
+        // — while asserting the same thing. Test for "not truthy" so the
+        // decision still fails loudly if anything ever sets the mark.
+        $this->assertEmpty(
             request()->attributes->get('tenant_unbound_allowed'),
             'the request mark is not what lets a god session work'
         );

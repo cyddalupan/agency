@@ -158,7 +158,7 @@ class FraOnProcessTabTest extends TestCase
             'status_code' => 7,
         ]);
         ApplicantPassport::create([
-            'agency_id'    => 1,
+            'agency_id'    => $this->employer->agency_id,
             'applicant_id' => $app->id,
             'passport_no'  => 'P1234567',
         ]);
@@ -179,7 +179,7 @@ class FraOnProcessTabTest extends TestCase
             'status_code' => 7,
         ]);
         ApplicantWorkExperience::create([
-            'agency_id'    => 1,
+            'agency_id'    => $this->employer->agency_id,
             'applicant_id' => $app->id,
             'position'     => 'DH',
             'date_from'    => '2020-01-01',
@@ -360,7 +360,7 @@ class FraOnProcessTabTest extends TestCase
             'status_code' => 7,
         ]);
         ApplicantPassport::create([
-            'agency_id'    => 1,
+            'agency_id'    => $this->employer->agency_id,
             'applicant_id' => $app->id,
             'passport_no'  => 'P1234567',
         ]);
@@ -404,7 +404,7 @@ class FraOnProcessTabTest extends TestCase
             'last_name'   => 'Status',
             'position_id' => $pos->id,
             'status_code' => 99,
-            'agency_id'   => 1,
+            'agency_id'   => $this->employer->agency_id,
             'status'      => 'active',
         ]);
 

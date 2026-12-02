@@ -50,7 +50,23 @@ return new class extends Migration
         // AC7: initial_terms must be >= 1. Enforced in the database rather
         // than only in validation, so a tinker/console insert cannot create a
         // plan that claims "zero payments clear the initial".
-        DB::statement('ALTER TABLE agency_billing_plans ADD CONSTRAINT chk_initial_terms_positive CHECK (initial_terms >= 1)');
+        //
+        // A raw ADD CONSTRAINT is MySQL-only syntax: SQLite has no ALTER TABLE
+        // ... ADD CONSTRAINT at all, so the console/image tests that migrate a
+        // scratch SQLite file died here ("near CONSTRAINT: syntax error") on a
+        // rule unrelated to what they test. SQLite also cannot add a CHECK to an
+        // existing table after creation, so there it is expressed as a trigger —
+        // same guarantee, enforced by the database either way.
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            DB::statement(
+                'CREATE TRIGGER agency_billing_plans_initial_terms_positive '
+                . 'BEFORE INSERT ON agency_billing_plans '
+                . 'FOR EACH ROW WHEN NEW.initial_terms < 1 '
+                . "BEGIN SELECT RAISE(ABORT, 'initial_terms must be at least 1'); END"
+            );
+        } else {
+            DB::statement('ALTER TABLE agency_billing_plans ADD CONSTRAINT chk_initial_terms_positive CHECK (initial_terms >= 1)');
+        }
 
         Schema::create('agency_billing_payments', function (Blueprint $table) {
             $table->id();
