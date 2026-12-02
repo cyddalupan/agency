@@ -213,12 +213,12 @@ class ApplicantExpenseReportConvertedColumnTest extends TestCase
     #[Test]
     public function statement_rows_show_each_amount_converted_to_php(): void
     {
-        Http::fake([
-            'open.er-api.com/*' => Http::response([
-                'result' => 'success',
-                'rates'  => ['PHP' => 60.0],
-            ]),
-        ]);
+        // Card 6b05c0bc: nothing fetches a rate at render time any more. One
+        // USD->PHP value from config/expense.php is used by every screen, kept
+        // current by the daily fx:refresh-rate command. Faking the old HTTP
+        // call therefore did nothing and the tests read the live configured
+        // rate; pin the configured value so "converted" is checkable math.
+        config(['expense.usd_to_php' => 60.0]);
 
         $this->makeExpense(['applicant_id' => $this->applicant->id, 'amount' => 800.00]);
         $this->makeExpense(['applicant_id' => $this->applicant->id, 'amount' => 100.00, 'currency' => 'USD']);
@@ -233,12 +233,12 @@ class ApplicantExpenseReportConvertedColumnTest extends TestCase
     #[Test]
     public function agent_expenses_rows_show_each_amount_converted_to_php(): void
     {
-        Http::fake([
-            'open.er-api.com/*' => Http::response([
-                'result' => 'success',
-                'rates'  => ['PHP' => 60.0],
-            ]),
-        ]);
+        // Card 6b05c0bc: nothing fetches a rate at render time any more. One
+        // USD->PHP value from config/expense.php is used by every screen, kept
+        // current by the daily fx:refresh-rate command. Faking the old HTTP
+        // call therefore did nothing and the tests read the live configured
+        // rate; pin the configured value so "converted" is checkable math.
+        config(['expense.usd_to_php' => 60.0]);
 
         $this->makeExpense([
             'agent_id'      => $this->agent->id,
@@ -275,12 +275,12 @@ class ApplicantExpenseReportConvertedColumnTest extends TestCase
     #[Test]
     public function both_totals_are_labeled_total_and_right_aligned(): void
     {
-        Http::fake([
-            'open.er-api.com/*' => Http::response([
-                'result' => 'success',
-                'rates'  => ['PHP' => 60.0],
-            ]),
-        ]);
+        // Card 6b05c0bc: nothing fetches a rate at render time any more. One
+        // USD->PHP value from config/expense.php is used by every screen, kept
+        // current by the daily fx:refresh-rate command. Faking the old HTTP
+        // call therefore did nothing and the tests read the live configured
+        // rate; pin the configured value so "converted" is checkable math.
+        config(['expense.usd_to_php' => 60.0]);
 
         $this->makeExpense(['applicant_id' => $this->applicant->id, 'amount' => 500.00]);
         $this->makeExpense([
@@ -301,12 +301,12 @@ class ApplicantExpenseReportConvertedColumnTest extends TestCase
     #[Test]
     public function agent_total_is_the_converted_sum(): void
     {
-        Http::fake([
-            'open.er-api.com/*' => Http::response([
-                'result' => 'success',
-                'rates'  => ['PHP' => 60.0],
-            ]),
-        ]);
+        // Card 6b05c0bc: nothing fetches a rate at render time any more. One
+        // USD->PHP value from config/expense.php is used by every screen, kept
+        // current by the daily fx:refresh-rate command. Faking the old HTTP
+        // call therefore did nothing and the tests read the live configured
+        // rate; pin the configured value so "converted" is checkable math.
+        config(['expense.usd_to_php' => 60.0]);
 
         $this->makeExpense([
             'agent_id'      => $this->agent->id,
