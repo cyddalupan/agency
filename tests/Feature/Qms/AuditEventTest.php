@@ -101,6 +101,16 @@ class AuditEventTest extends TestCase
 
         $sql = AuditEvent::query()->toBase()->toSql();
 
-        $this->assertMatchesRegularExpression('/"audit_events"\."agency_id"/', $sql);
+        // The property under test is that the column is QUALIFIED with the
+        // table name. How the driver quotes identifiers is not part of it:
+        // SQLite and MySQL both emit backticks (MySQL always does, SQLite does
+        // for Laravel's grammar), and only some grammars use double quotes.
+        // Accepting the quote character keeps the assertion about ambiguity -
+        // a bare `agency_id` would still fail, because the table name has to
+        // be there.
+        $this->assertMatchesRegularExpression(
+            '/[`"]audit_events[`"]\.[`"]agency_id[`"]/',
+            $sql
+        );
     }
 }

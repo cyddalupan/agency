@@ -217,11 +217,16 @@ class QmsDashboardTest extends TestCase
 
     public function test_the_dashboard_stamps_as_of_and_the_period(): void
     {
+        // The clock is frozen in setUp() to 2026-11-16 10:00, but the stamp is
+        // printed through @phtime, which converts to Manila time (UTC+8) — so
+        // 10:00 UTC renders as 18:00. The dashboard renders each tile as
+        // "<period> · as of <H:i>": the period carries the date, the stamp
+        // carries the converted time.
         $this->actingAs($this->manager)
             ->get(route('qms.dashboard'))
             ->assertOk()
-            ->assertSee('16 Nov 2026 10:00')
-            ->assertSee('November 2026');
+            ->assertSee('November 2026')
+            ->assertSee('as of 18:00');
     }
 
     public function test_there_is_no_percentage_kpi_with_a_target(): void

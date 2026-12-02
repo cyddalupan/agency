@@ -131,8 +131,16 @@ class StatusCodeCrudTest extends TestCase
     public function destroy_blocks_status_used_by_applicants(): void
     {
         $status = StatusCode::factory()->create(['code' => 93]);
-        $agency = Agency::factory()->create();
-        Applicant::factory()->create(['agency_id' => $agency->id, 'status_code' => 93]);
+
+        // The applicant must belong to the SAME agency as the admin doing the
+        // delete. Applicant uses HasTenant, so an applicant in a fresh agency
+        // is invisible to this admin's query and the guard counted zero — it
+        // deleted the status and the test failed for a reason unrelated to
+        // the safeguard under test.
+        Applicant::factory()->create([
+            'agency_id'   => $this->admin->agency_id,
+            'status_code' => 93,
+        ]);
 
         $response = $this->actingAs($this->admin)
             ->delete(route('status-codes.destroy', $status))
