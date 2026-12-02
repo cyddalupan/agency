@@ -114,7 +114,9 @@ class AgentLedgerPaymentReflectsExpensePaymentsTest extends TestCase
         $response->assertOk();
         // Total Paid footer follows the balance card; balance = -4000 with no other rows.
         $response->assertSee('Total Paid');
-        $response->assertSee('-4,000.00');
+        // Card 6b0729b8 put the minus outside the currency symbol, so the bare
+        // "-4,000.00" substring no longer occurs anywhere in the rendered page.
+        $response->assertSee('-₱4,000.00');
     }
 
     #[Test]
@@ -151,7 +153,9 @@ class AgentLedgerPaymentReflectsExpensePaymentsTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('4,000.00');
-        $response->assertSee('-4,000.00');
+        // Card 6b0729b8 put the minus outside the currency symbol, so the bare
+        // "-4,000.00" substring no longer occurs anywhere in the rendered page.
+        $response->assertSee('-₱4,000.00');
     }
 
     #[Test]

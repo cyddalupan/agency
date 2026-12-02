@@ -85,13 +85,16 @@ class SummaryTotalsBreakdownTest extends TestCase
         $response = $this->actingAs($this->billing)->get(route('expense_request.index'));
 
         $response->assertOk()
-            // Combined total still present (existing contract).
+            // Josh, 2026-11-11 (card 6af3ea66): the headline is RELEASED only,
+            // labelled "(Released)". It is not a combined Pending+Released
+            // figure any more, so ₱1,500.00 must NOT appear as the headline —
+            // the per-status lines below carry the full set instead.
             ->assertSee('PHP Total')
-            ->assertSee('₱1,500.00')
-            // New: status breakdown so the mixed total is no longer ambiguous.
+            ->assertSee('₱500.00')
+            // Status breakdown, which is what keeps the released total from
+            // hiding a pending request.
             ->assertSee('Pending')
-            ->assertSee('₱1,000.00')
-            ->assertSee('₱500.00');
+            ->assertSee('₱1,000.00');
     }
 
     #[Test]
@@ -146,12 +149,12 @@ class SummaryTotalsBreakdownTest extends TestCase
         $response = $this->actingAs($this->billing)->get(route('receivable.index'));
 
         $response->assertOk()
-            // Combined total still present (existing contract).
+            // Same shape as the expense tab: "Total Amount (Received)" is the
+            // RECEIVED figure, not Pending+Received. ₱2,800.00 is not shown.
             ->assertSee('Total Amount')
-            ->assertSee('₱2,800.00')
-            // New: status breakdown.
+            ->assertSee('₱800.00')
+            // The breakdown is what surfaces the pending ₱2,000.00.
             ->assertSee('Pending')
-            ->assertSee('₱2,000.00')
-            ->assertSee('₱800.00');
+            ->assertSee('₱2,000.00');
     }
 }
