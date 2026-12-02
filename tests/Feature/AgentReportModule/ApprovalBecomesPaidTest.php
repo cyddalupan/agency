@@ -194,7 +194,7 @@ class ApprovalBecomesPaidTest extends TestCase
         $this->assertNotSame('₱14,000.00', $row[5], 'the Paid entry must be stored net, not gross');
 
         // Balance = -payments = -10,000 (nothing else on this ledger).
-        $this->assertSame('₱-10,000.00', $row[6]);
+        $this->assertSame('-₱10,000.00', $row[6]);
     }
 
     #[Test]

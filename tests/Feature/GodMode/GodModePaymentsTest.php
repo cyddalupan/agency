@@ -1356,7 +1356,7 @@ class GodModePaymentsTest extends TestCase
         $this->assertSame('₱0.00', $service->formatMoney(null));
         $this->assertSame('₱0.05', $service->formatMoney('0.05'));
         $this->assertSame('₱1,234,567.89', $service->formatMoney('1234567.89'));
-        $this->assertSame('₱-12.30', $service->formatMoney('-12.3'));
+        $this->assertSame('-₱12.30', $service->formatMoney('-12.3'));
 
         // Integer centavos round-trip: no float ever touches this.
         $this->assertSame(123456789, $service->toCents('1234567.89'));

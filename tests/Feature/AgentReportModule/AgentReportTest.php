@@ -336,7 +336,7 @@ class AgentReportTest extends TestCase
             ->assertSee('3,000.00')    // total backout and repat
             ->assertSee('4,000.00')    // total receivable (AR)
             ->assertSee('5,000.00')    // total payments
-            ->assertSee('-4,000.00');  // agent's balance
+            ->assertSee('-₱4,000.00');  // agent's balance (card 6b0729b8: sign outside the symbol)
     }
 
     #[Test]
@@ -381,7 +381,7 @@ class AgentReportTest extends TestCase
             '₱2,500.00',   // receivable (AR) — the received row only
             '₱0.00',       // return payment
             '₱6,000.00',   // payments — the Paid deduction only
-            '₱-8,500.00',  // balance
+            '-₱8,500.00',  // balance
         ], $this->ledgerRow($response->getContent(), $agent->name));
     }
 
@@ -455,7 +455,7 @@ class AgentReportTest extends TestCase
             '₱5,000.00',   // AR — agent A only
             '₱0.00',       // return payment
             '₱0.00',       // payments
-            '₱-5,000.00',  // balance = -AR
+            '-₱5,000.00',  // balance = -AR
         ], $this->ledgerRow($response->getContent(), $agentA->name));
     }
 
