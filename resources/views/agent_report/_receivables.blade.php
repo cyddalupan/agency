@@ -43,7 +43,7 @@
                         @foreach($receivableItems as $receivable)
                             <tr>
                                 <td class="font-mono">{{ $receivable->code }}</td>
-                                <td>{{ $receivable->date?->format('Y-m-d') ?? '—' }}</td>
+                                <td>{{ \App\Support\Display::recorded($receivable->date, $receivable->created_at) }}</td>
                                 <td>
                                     <span class="badge badge-sm badge-success">
                                         {{ \App\Models\Receivable::statusLabels()[$receivable->status] ?? $receivable->status }}

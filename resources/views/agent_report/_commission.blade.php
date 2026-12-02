@@ -36,7 +36,7 @@
                             @endphp
                             <tr>
                                 <td class="font-mono">{{ $req->reference_no }}</td>
-                                <td>{{ $req->date?->format('Y-m-d') }}</td>
+                                <td>{{ \App\Support\Display::recorded($req->date, $req->created_at) }}</td>
                                 <td>{{ $req->user?->name ?? $req->user?->username ?? '—' }}</td>
                                 <td>
                                     <span class="badge badge-sm {{ $req->statusBadge() }}">{{ $req->statusLabel() }}</span>
@@ -118,7 +118,7 @@
                             @endphp
                             <tr>
                                 <td class="font-mono">{{ $req->reference_no }}</td>
-                                <td>{{ $req->date?->format('Y-m-d') }}</td>
+                                <td>{{ \App\Support\Display::recorded($req->date, $req->created_at) }}</td>
                                 <td>{{ $req->user?->name ?? $req->user?->username ?? '—' }}</td>
                                 <td>
                                     <span class="badge badge-sm {{ $req->statusBadge() }}">{{ $req->statusLabel() }}</span>
