@@ -130,7 +130,15 @@ class ExpenseRequestBulkStatusTest extends TestCase
     public function requests_already_in_target_status_are_skipped(): void
     {
         $first = $this->createRequest();
+
+        // Move the request AND its line items. Updating only the parent left
+        // the items on 'pending', which is exactly the drift card 6b07b9c8
+        // made visible: bulk status now repairs drifted items, counts them and
+        // logs "Repaired ..." instead of silently skipping. So the sentinel
+        // that already needed a repair read as a second updated request
+        // ("Updated 2"), not a skipped one.
         $first->update(['status' => 'approved']);
+        $first->items()->update(['status' => 'approved']);
 
         $second = $this->createRequest(2000.00);
 

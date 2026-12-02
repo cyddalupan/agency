@@ -2444,6 +2444,17 @@ class ExpenseRequestController extends Controller
             if (! $sub) {
                 $fail('sub_account_id', 'Selected Sub Account is invalid.');
             }
+
+            // The chosen account must belong to the charge the user actually
+            // picked, checked here and not only below. Below, $main is derived
+            // FROM the sub's own parent when no main_account_id is posted, so
+            // the parent-vs-charge comparison compared the sub against a main
+            // taken from itself — it could never disagree. Posting an agent
+            // sub-account under `charge = office` was therefore accepted and
+            // booked to the agent ledger under an office line.
+            if ((string) $sub->charge_type !== (string) $group) {
+                $fail('sub_account_id', 'Sub Account type must match the charge (office/agent).');
+            }
         }
 
         $main = null;

@@ -94,10 +94,20 @@ class ExpenseRequestRequiredFieldsTest extends TestCase
 
         // Charge select
         $this->assertMatchesRegularExpression('/name="lines\[0\]\[charge\]"[^>]*required/', $html);
-        // Account Type select
-        $this->assertMatchesRegularExpression('/name="lines\[0\]\[sub_account_id\]"[^>]*required/', $html);
-        // Amount input
-        $this->assertMatchesRegularExpression('/name="lines\[0\]\[amount\]"[^>]*required/', $html);
+
+        // Account Type: NO bare `required` since card 6b05a95b. The control is a
+        // 1px visually-hidden native select behind a searchable combobox; a
+        // browser that tries to focus it to report "please select an item"
+        // lands the user nowhere. Enforcement moved to the form's submit
+        // handler, which names the line in a visible message ("Line #1: choose
+        // an Account Type."). Assert THAT contract instead of an attribute the
+        // card removed on purpose.
+        $this->assertMatchesRegularExpression('/name="lines\[0\]\[sub_account_id\]"/', $html);
+        $this->assertStringContainsString('choose an Account Type', $html);
+
+        // Amount input — `required` sits on the continuation line of the tag,
+        // so allow newlines inside the attribute list.
+        $this->assertMatchesRegularExpression('/name="lines\[0\]\[amount\]"[^>]*required/s', $html);
     }
 
     // ---------- Server-side required validation ----------
