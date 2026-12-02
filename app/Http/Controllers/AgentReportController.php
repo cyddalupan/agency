@@ -1462,13 +1462,18 @@ class AgentReportController extends Controller
 
         $norm = fn ($v) => mb_strtolower(preg_replace('/\s+/', ' ', trim((string) $v)));
 
-        // Agents in this agency, indexed by normalised name. Exact-name match only.
+        // Agents in this agency, indexed by normalised name. Names are NOT unique
+        // (agency 7 has three "EMELYN PAGGAO" and two "Tristan Capulong"), so each
+        // key holds every agent with that name and a duplicate is reported as
+        // ambiguous instead of quietly resolving to the last one read.
         $agentsByName = [];
+        $agentsById = [];
         $agentsByNameDisplay = [];
         foreach (Agent::where('agency_id', $agencyId)
                      ->when($this->ledgerBranchLocked(), fn ($q) => $this->branchLockedAgentCondition($q))
                      ->get() as $agent) {
-            $agentsByName[$norm($agent->name)] = $agent;
+            $agentsByName[$norm($agent->name)][] = $agent;
+            $agentsById[(int) $agent->id] = $agent;
             // Display spellings for the "closest matches" hint on an unknown name.
             $agentsByNameDisplay[$agent->name] = $agent->name;
         }
@@ -1525,11 +1530,30 @@ class AgentReportController extends Controller
             }
 
             // ---- Agent: exact name in this agency; blank is allowed ----
+            // An Agent ID column, when present, wins over the name. Names are not
+            // unique: agency 7 has three agents called "EMELYN PAGGAO" and two
+            // called "Tristan Capulong". A name-keyed lookup silently resolves a
+            // duplicate to whichever row was read last, which puts one person's
+            // payment history on another person's ledger. An id cannot be ambiguous.
             $agentRaw = trim((string) ($d['agent'] ?? ''));
+            $agentIdRaw = trim((string) ($d['agent_id'] ?? ''));
             $agentId = null;
-            if ($agentRaw !== '') {
-                if (isset($agentsByName[$norm($agentRaw)])) {
-                    $agentId = $agentsByName[$norm($agentRaw)]->id;
+            if ($agentIdRaw !== '') {
+                if (! ctype_digit($agentIdRaw)) {
+                    $rowErrors[] = "Agent ID \"{$agentIdRaw}\" is not a number. Use the numeric agent id, or leave the column blank and name the agent instead.";
+                } elseif (! isset($agentsById[(int) $agentIdRaw])) {
+                    $rowErrors[] = "Agent ID {$agentIdRaw} is not an agent in this agency. Check Settings → Agents, or leave the column blank.";
+                } else {
+                    $agentId = (int) $agentIdRaw;
+                }
+            } elseif ($agentRaw !== '') {
+                $matches = $agentsByName[$norm($agentRaw)] ?? [];
+                if (count($matches) === 1) {
+                    $agentId = $matches[0]->id;
+                } elseif (count($matches) > 1) {
+                    $ids = implode(', ', array_map(fn ($a) => $a->id, $matches));
+                    $rowErrors[] = "Agent name \"{$agentRaw}\" matches " . count($matches)
+                        . " agents ({$ids}), so it is ambiguous. Add an Agent ID column to the file and put the correct id in this row.";
                 } else {
                     $nearest = $this->nearestAgentNames($agentRaw, array_keys($agentsByNameDisplay));
                     $hint = $nearest
@@ -1716,6 +1740,8 @@ class AgentReportController extends Controller
             'applicant name'      => 'applicant',
             'agent'               => 'agent',
             'agent name'          => 'agent',
+            'agent id'            => 'agent_id',
+            'agent_id'            => 'agent_id',
             'currency'            => 'currency',
             'payment'             => 'payment',
             'payment amount'      => 'payment',
