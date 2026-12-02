@@ -4,6 +4,7 @@ namespace Tests\Feature\Applicant;
 
 use App\Models\Agency;
 use App\Models\Applicant;
+use App\Models\Position;
 use App\Models\User;
 use Database\Seeders\StatusCodesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -43,9 +44,16 @@ class ApplicantStatusChipKeepsTypeTest extends TestCase
 
     private function seedPending(string $type, int $count): void
     {
+        // Tabs list by POSITION category, not applicant_type (Cyd, 2026-11-26:
+        // "SKILLED tab - display only the list of applicants with Skilled
+        // Positions"). Without a position every row lands in `all` and in
+        // neither tab, so the tab under test rendered the wrong set.
+        $position = Position::factory()->create(['category' => $type]);
+
         Applicant::factory()->count($count)->create([
             'agency_id' => $this->agency->id,
             'applicant_type' => $type,
+            'position_id' => $position->id,
             'status_code' => 0, // Pending
         ]);
     }

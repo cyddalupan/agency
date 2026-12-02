@@ -116,16 +116,29 @@ class ApplicantContractListColumnTest extends TestCase
     #[Test]
     public function fra_onprocess_shows_contract_dates_from_documents_tab(): void
     {
+        // EnsureUserIsFra refuses any account with no employer_id (it lands on
+        // fra.login with "not linked to an employer yet"), so the FRA user has
+        // to be attached to a real Employer row or this request is a 302 and
+        // never reaches the page under test.
+        $employerRecord = \App\Models\Employer::factory()->create(['agency_id' => $this->agency->id]);
+
         $employer = User::factory()->create([
-            'agency_id' => $this->agency->id,
-            'user_type' => 'employer',
-            'status'    => 'active',
+            'agency_id'   => $this->agency->id,
+            'user_type'   => 'employer',
+            'status'      => 'active',
+            'employer_id' => $employerRecord->id,
         ]);
 
+        // status_code 8 is DEPLOYED in FraDashboardController (line 55 groups
+        // 8 with 33/34), so an applicant on 8 is not on-process at all and the
+        // page had no row to show. 7 is in $onProcessCodes. It also has to
+        // belong to the FRA account's employer: applicants() filters on
+        // employer_id for a non-admin employer user.
         $applicant = Applicant::factory()->create([
             'agency_id'   => $this->agency->id,
-            'status_code' => 8, // on-process
+            'status_code' => 7, // on-process
             'status'      => 'active',
+            'employer_id' => $employerRecord->id,
         ]);
 
         ApplicantContract::create([

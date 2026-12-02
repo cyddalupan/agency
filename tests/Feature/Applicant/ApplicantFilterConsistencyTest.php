@@ -4,6 +4,7 @@ namespace Tests\Feature\Applicant;
 
 use App\Models\Agency;
 use App\Models\Applicant;
+use App\Models\Position;
 use App\Models\User;
 use Database\Seeders\StatusCodesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -43,9 +44,16 @@ class ApplicantFilterConsistencyTest extends TestCase
 
     private function seedApplicants(string $type, int $statusCode, int $count, array $attrs = []): void
     {
+        // Tabs list by POSITION category, not applicant_type (Cyd, 2026-11-26:
+        // "SKILLED tab - display only the list of applicants with Skilled
+        // Positions"). Seeding only the type put every row in `all`, so the
+        // skilled tab's status chip counted the household rows too (8, not 2).
+        $position = Position::factory()->create(['category' => $type]);
+
         Applicant::factory()->count($count)->create(array_merge([
             'agency_id' => $this->agency->id,
             'applicant_type' => $type,
+            'position_id' => $position->id,
             'status_code' => $statusCode,
         ], $attrs));
     }

@@ -79,8 +79,27 @@ class BillIndexTest extends TestCase
             ->get(route('bills.index'));
 
         $response->assertOk();
-        // Only 3 bills from user's agency should appear
-        $response->assertSee($this->agency->id);
+        // Assert on something the page actually prints and only this agency
+        // owns. The old assertion searched the HTML for the agency's numeric
+        // id, which the bills page never renders — it passed only when that
+        // number happened to appear somewhere else in the markup (a hash, a
+        // timestamp, a later fixture's id), which is why it failed in the full
+        // suite but passed alone. Employer names come straight from the row.
+        $ownEmployer = \App\Models\Employer::factory()->create(['agency_id' => $this->agency->id]);
+        \App\Models\Bill::factory()->create([
+            'agency_id' => $this->agency->id,
+            'employer_id' => $ownEmployer->id,
+        ]);
+
+        $otherEmployer = \App\Models\Employer::factory()->create(['agency_id' => $otherAgency->id]);
+        \App\Models\Bill::factory()->create([
+            'agency_id' => $otherAgency->id,
+            'employer_id' => $otherEmployer->id,
+        ]);
+
+        $scoped = $this->actingAs($this->user)->get(route('bills.index'))->assertOk();
+        $scoped->assertSee($ownEmployer->name);
+        $scoped->assertDontSee($otherEmployer->name);
     }
 
     #[Test]
