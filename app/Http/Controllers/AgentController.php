@@ -423,6 +423,17 @@ class AgentController extends Controller
                 $rowErrors[] = 'Name is required.';
             } elseif (mb_strlen($name) > 255) {
                 $rowErrors[] = 'Name is too long (max 255).';
+            } elseif (str_contains($name, ' | ')) {
+                // Measured 2026-12-02: 118 agent names carried an appended
+                // " | <date>" or " | STAFF" or " | ZAMBOANGA" suffix because the
+                // CSV held it in the name cell and nothing objected. The suffix
+                // is not part of a person's name, and it silently breaks the
+                // Previous Payment importer, which matches agent names exactly.
+                // Reject the row and name the column and the fix, rather than
+                // storing a name nobody can match later.
+                $rowErrors[] = "Name '{$name}' contains ' | '. The name cell must hold only "
+                    . 'the agent name — remove the role, branch or date after the bar, '
+                    . 'for example "ANA MARIA ARSENIO | 10/13/2026" becomes "ANA MARIA ARSENIO".';
             }
 
             // Email: optional (Toybits 2026-10-06 — mirrors the create form).
