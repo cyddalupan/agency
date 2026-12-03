@@ -484,12 +484,14 @@ class ExpenseRequestController extends Controller
         }
         $branches = $branches->orderBy('name')->get();
         $agents = $agents->orderBy('name')->get();
-        // Applicant dropdown order: surname, then first name, then id. Sorting by
-        // last_name alone left every shared surname (448 of them in agency 7) in
-        // insertion order, so the dropdown read as unsorted (Toybits 2026-12-03).
+        // Applicant dropdown order (Josh 2026-12-03): FIRST NAME alphabetical.
+        // Names that do not start with a letter (e.g. a leading "," or ".")
+        // are grouped at the very top, ahead of the A-Z run. Then surname and
+        // id break ties so the order is stable across requests.
         $applicants = Applicant::where('agency_id', $agencyId)
-            ->orderBy('last_name')
+            ->orderByRaw("CASE WHEN TRIM(first_name) REGEXP '^[A-Za-z\u{00D1}\u{00F1}]' THEN 1 ELSE 0 END")
             ->orderBy('first_name')
+            ->orderBy('last_name')
             ->orderBy('id')
             ->get(['id', 'agent_id', 'first_name', 'middle_name', 'last_name', 'suffix']);
         $countries = Country::orderBy('name')->get();
@@ -564,10 +566,11 @@ class ExpenseRequestController extends Controller
         }
         $branches = $branches->orderBy('name')->get();
         $agents = $agents->orderBy('name')->get();
-        // Same order as create(): surname, first name, id.
+        // Same order as create(): non-alphabetic first names first, then A-Z by first name.
         $applicants = Applicant::where('agency_id', $agencyId)
-            ->orderBy('last_name')
+            ->orderByRaw("CASE WHEN TRIM(first_name) REGEXP '^[A-Za-z\u{00D1}\u{00F1}]' THEN 1 ELSE 0 END")
             ->orderBy('first_name')
+            ->orderBy('last_name')
             ->orderBy('id')
             ->get(['id', 'agent_id', 'first_name', 'middle_name', 'last_name', 'suffix']);
         $countries = Country::orderBy('name')->get();

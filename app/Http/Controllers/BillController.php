@@ -26,9 +26,12 @@ class BillController extends Controller
             ->orderBy('name')
             ->get();
 
+        // Applicant dropdown order (Josh 2026-12-03): non-alphabetic first names
+        // first, then first name A-Z, then surname and id as stable tie-breaks.
         $applicants = Applicant::where('agency_id', auth()->user()->agency_id)
-            ->orderBy('last_name')
+            ->orderByRaw("CASE WHEN TRIM(first_name) REGEXP '^[A-Za-z\u{00D1}\u{00F1}]' THEN 1 ELSE 0 END")
             ->orderBy('first_name')
+            ->orderBy('last_name')
             ->orderBy('id')
             ->get();
 
@@ -69,9 +72,11 @@ class BillController extends Controller
             ->orderBy('name')
             ->get();
 
+        // Same order as create().
         $applicants = Applicant::where('agency_id', auth()->user()->agency_id)
-            ->orderBy('last_name')
+            ->orderByRaw("CASE WHEN TRIM(first_name) REGEXP '^[A-Za-z\u{00D1}\u{00F1}]' THEN 1 ELSE 0 END")
             ->orderBy('first_name')
+            ->orderBy('last_name')
             ->orderBy('id')
             ->get();
 
