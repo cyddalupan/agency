@@ -703,6 +703,16 @@ class ExpenseRequestController extends Controller
             }
         }
 
+        // (Toybits 2026-12-03) A Main Office user may leave the Branch dropdown
+        // on "- select -" and that saved a null branch, which rendered the
+        // Branch column blank on the request table. A request always belongs to
+        // a branch, so fall back to the filing user's own branch rather than
+        // writing null. Only genuinely branch-less accounts (super_admin, no
+        // branch_id) can still save without one.
+        if (blank($branchId) && (int) $user->branch_id > 0) {
+            $branchId = (int) $user->branch_id;
+        }
+
         if ($branchId) {
             $branch = Branch::where('agency_id', $agencyId)->find($branchId);
             if (! $branch) {
@@ -910,6 +920,16 @@ class ExpenseRequestController extends Controller
                     'branch_id' => 'You can only file expense requests for your own branch.',
                 ])->withInput();
             }
+        }
+
+        // (Toybits 2026-12-03) Same guard as store(): an edit that leaves Branch
+        // unselected must not blank an existing branch. Keep the request's own
+        // branch, else fall back to the editing user's branch.
+        if (blank($branchId)) {
+            $branchId = $expenseRequest->branch_id;
+        }
+        if (blank($branchId) && (int) $user->branch_id > 0) {
+            $branchId = (int) $user->branch_id;
         }
 
         if ($branchId) {

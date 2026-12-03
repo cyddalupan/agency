@@ -266,6 +266,7 @@
                                 <th>User</th>
                                 {{-- Cyd 2026-11-06 (card: Particular and Status): widen so "For Releasing" fits on one line --}}
                                 <th class="col-status">Status</th>
+                                <th>Branch</th>
                                 <th>Offices</th>
                                 <th>Applicant</th>
                                 <th>{{ agent_term() }}</th>
