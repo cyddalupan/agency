@@ -54,8 +54,15 @@ class AgentReportController extends Controller
     /** Released expenses shown as their own block on the Commission tab (Cyd 2026-11-01). */
     private const RELEASED_COMMISSION_ACCOUNT_NAMES = ['Fit to work', 'Deployed'];
 
-    /** Account names that route to the Cash Advance tab (moved out of Commission). */
-    private const CASH_ADVANCE_ACCOUNT_NAMES = ['Cash advance', 'Agent Advances'];
+    /**
+     * Account names that route to the Cash Advance tab (moved out of Commission).
+     *
+     * `Buy out` added by card 6b114b0f: the client's spec names CASH ADVANCE and
+     * BUY OUT, and a Buy out charge is borrowed money like a cash advance, so it
+     * was falling off the ledger entirely. Note the case - the stored
+     * `accounts.name` is "Buy out" with a lowercase o, not "BUY OUT".
+     */
+    private const CASH_ADVANCE_ACCOUNT_NAMES = ['Cash advance', 'Buy out', 'Agent Advances'];
 
 
 
