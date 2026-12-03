@@ -79,6 +79,20 @@
                 <h2 class="font-bold flex items-center gap-2">💰 Released Commission</h2>
                 <span class="badge badge-primary badge-sm">Total: {{ peso($totalCommission) }}</span>
             </div>
+            {{-- Card "Agent ledgers Table display", item 2. Commission here is
+                 NET: netAmount() is amount minus any payment already handed to
+                 the agent on the same line, so a released voucher whose partial
+                 payment was recorded elsewhere does not appear to pay the agent
+                 twice. The Amount column still shows the gross line amount, so
+                 the footer can legitimately read less than the column adds up
+                 to on the 10 agents (17 rows) that have such a payment. Say so
+                 here rather than let a client add up the column and think the
+                 total is wrong. --}}
+            <div class="px-5 py-2 border-b border-base-200 bg-base-200/40">
+                <p class="text-xs opacity-70">
+                    Total is net of any payment already released to the agent on these vouchers.
+                </p>
+            </div>
             <div class="overflow-x-auto">
                 <table class="table table-sm">
                     <thead class="bg-base-200/80 text-xs uppercase tracking-wide">
