@@ -703,13 +703,31 @@ class ExpenseRequestController extends Controller
             }
         }
 
-        // (Toybits 2026-12-03) A Main Office user may leave the Branch dropdown
-        // on "- select -" and that saved a null branch, which rendered the
-        // Branch column blank on the request table. A request always belongs to
-        // a branch, so fall back to the filing user's own branch rather than
-        // writing null. Only genuinely branch-less accounts (super_admin, no
-        // branch_id) can still save without one.
-        if (blank($branchId) && (int) $user->branch_id > 0) {
+        // (Toybits 2026-12-03) An edit that leaves the request-level Branch on
+        // "- select -" must not blank the existing branch.
+        if (blank($branchId)) {
+            $branchId = $expenseRequest->branch_id;
+        }
+
+        // (Toybits 2026-12-03) A Main Office user files one branch PER LINE and
+        // reasonably leaves the request-level Branch on "- select -". That
+        // saved a null header branch, so the request table showed no branch at
+        // all even though every line named one (Ref 29116: lines on different
+        // branches, header empty). Resolve the header from the lines.
+        $lineBranches = collect($validated['lines'] ?? [])
+            ->pluck('branch_id')
+            ->filter(fn ($b) => ! blank($b))
+            ->map(fn ($b) => (int) $b)
+            ->unique();
+
+        // A mixed-branch request keeps the header empty on purpose: there is no
+        // single branch to print, and the table shows each line's own branch.
+        if (blank($branchId) && $lineBranches->count() === 1) {
+            $branchId = $lineBranches->first();
+        }
+
+        // Fall back to the editing user's own branch rather than writing null.
+        if (blank($branchId) && $lineBranches->count() <= 1 && (int) $user->branch_id > 0) {
             $branchId = (int) $user->branch_id;
         }
 
@@ -922,13 +940,26 @@ class ExpenseRequestController extends Controller
             }
         }
 
-        // (Toybits 2026-12-03) Same guard as store(): an edit that leaves Branch
-        // unselected must not blank an existing branch. Keep the request's own
-        // branch, else fall back to the editing user's branch.
-        if (blank($branchId)) {
-            $branchId = $expenseRequest->branch_id;
+        // (Toybits 2026-12-03) A Main Office user files one branch PER LINE and
+        // reasonably leaves the request-level Branch on "- select -". That saved
+        // a null header branch, so the table showed no branch even though the
+        // lines named one (Ref 29116). Resolve the header from the lines first.
+        // Measured live: 267 lines across 72 requests carried a branch while
+        // their request had none.
+        $lineBranches = collect($validated['lines'] ?? [])
+            ->pluck('branch_id')
+            ->filter(fn ($b) => ! blank($b))
+            ->map(fn ($b) => (int) $b)
+            ->unique();
+
+        if (blank($branchId) && $lineBranches->count() === 1) {
+            $branchId = $lineBranches->first();
         }
-        if (blank($branchId) && (int) $user->branch_id > 0) {
+
+        // Fall back to the filing user's own branch rather than writing null.
+        // A mixed-branch request keeps the header empty on purpose: there is no
+        // single branch to print, and the table shows each line's own branch.
+        if (blank($branchId) && $lineBranches->count() <= 1 && (int) $user->branch_id > 0) {
             $branchId = (int) $user->branch_id;
         }
 

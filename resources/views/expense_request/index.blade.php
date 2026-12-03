@@ -341,9 +341,13 @@
                                             {{-- Per-transaction status (Cyd 2026-10-23) --}}
                                             <span class="badge badge-sm {{ $item->statusBadge() }}">{{ $item->statusLabel() }}</span>
                                         </td>
-                                        @if($loop->first)
-                                            <td rowspan="{{ $request->items->count() }}">{{ $request->branch?->name ?? '—' }}</td>
-                                        @endif
+                                        {{-- Card 6b1146a3 (feedback 2026-12-03): a Main Office
+                                             request can hold lines on DIFFERENT branches
+                                             (Ref 29116). The column used to print the
+                                             request header's branch, which is null for those,
+                                             so the whole request looked branch-less. Show the
+                                             line's own branch; fall back to the header. --}}
+                                        <td>{{ $item->branch?->name ?? $request->branch?->name ?? '—' }}</td>
                                         <td>{{-- Card 6af82fef: full name (First Middle Last Suffix). --}}{{ $item->applicant ? $item->applicant->full_name : '—' }}</td>
                                         <td>{{ $item->agent?->name ?? '—' }}</td>
                                         <td>{{ $item->currency }}</td>
