@@ -184,4 +184,35 @@ class AgentLedgerPreviousPaymentCommissionSplitTest extends TestCase
         $this->assertEqualsWithDelta($data['totalCommission'], $releasedSum + $listed, 0.01,
             'Commission table rows must add up to the printed Total Commission.');
     }
+
+    #[Test]
+    public function imported_cash_advances_add_to_the_cash_advance_column(): void
+    {
+        // Pre-go-live cash advances are utang, exactly like new-system ones.
+        // Her file shows 196,750 of them; the system must show 27,800 + 196,750.
+        $cashAdvance = $this->account('Cash advance');
+        $this->releasedItem($cashAdvance, 27800.00);
+
+        $this->previousRow(196750.00, 'PPT - MOBILIZATION', AgentPreviousPayment::KIND_CASH_ADVANCE);
+
+        $data = $this->ledger();
+
+        $this->assertEqualsWithDelta(224550.00, $data['totalCashAdvance'], 0.01,
+            'Cash Advance = 27,800 new-system + 196,750 imported history.');
+        $this->assertEqualsWithDelta(196750.00,
+            collect($data['previousCashAdvanceRows'])->sum('amount'), 0.01,
+            'The imported cash advances must be listed so the column adds up.');
+    }
+
+    #[Test]
+    public function a_cash_advance_row_never_counts_as_commission_or_payment(): void
+    {
+        $this->previousRow(196750.00, 'PPT - MOBILIZATION', AgentPreviousPayment::KIND_CASH_ADVANCE);
+
+        $data = $this->ledger();
+
+        $this->assertEqualsWithDelta(0.00, $data['totalCommission'], 0.01);
+        $this->assertEqualsWithDelta(0.00, $data['totalPayment'], 0.01);
+        $this->assertEqualsWithDelta(196750.00, $data['totalCashAdvance'], 0.01);
+    }
 }

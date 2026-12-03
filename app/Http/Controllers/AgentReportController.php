@@ -2569,6 +2569,8 @@ class AgentReportController extends Controller
         // everything else stays a payment.
         $previousCommissionTotal = 0.0;
         $previousCommissionRows = collect();
+        $previousCashAdvanceTotal = 0.0;
+        $previousCashAdvanceRows = collect();
         if (ModuleAccess::gulfOnly($agencyId)) {
             $previousRows = AgentPreviousPayment::query()
                 ->where('agency_id', $agencyId)
@@ -2582,10 +2584,27 @@ class AgentReportController extends Controller
             // agent's utang (kind='payment'). The `kind` column decides, never
             // the free text — guessing from substrings like "COMM" broke on a
             // row that spelled it "COM" and on rows with no label at all.
-            $previousPaymentsForTable = $previousRows->map(function (AgentPreviousPayment $p) use ($agent, $converter, &$previousCommissionTotal, &$previousCommissionRows) {
+            $previousPaymentsForTable = $previousRows->map(function (AgentPreviousPayment $p) use ($agent, $converter, &$previousCommissionTotal, &$previousCommissionRows, &$previousCashAdvanceRows, &$previousCashAdvanceTotal) {
                 $php = $converter->toPhp((float) $p->amount, $p->currency);
 
-                if ($p->kind === 'commission') {
+                if ($p->kind === AgentPreviousPayment::KIND_CASH_ADVANCE) {
+                    // Pre-go-live cash advance: utang, belongs with Cash Advance
+                    // and must be listed there for the same reason.
+                    $previousCashAdvanceTotal += $php;
+                    $previousCashAdvanceRows->push([
+                        'date'       => $p->date,
+                        'reference'  => null,
+                        'applicant'  => $p->applicant?->full_name,
+                        'account'    => 'Previous Cash Advance',
+                        'particular' => $p->particular,
+                        'amount'     => $php,
+                        'currency'   => 'PHP',
+                    ]);
+
+                    return null;
+                }
+
+                if ($p->kind === AgentPreviousPayment::KIND_COMMISSION) {
                     // A release, not money paid. It must also be LISTED, or the
                     // commission table total claims more than its rows add up to.
                     $previousCommissionTotal += $php;
@@ -2629,6 +2648,9 @@ class AgentReportController extends Controller
         // matching the Agents table (buildReportRows()).
         $totalCommission += $previousCommissionTotal;
 
+        // Imported pre-go-live cash advances are utang like any other.
+        $totalCashAdvance += $previousCashAdvanceTotal;
+
         // Receivables: Receivable module, account 'Agents & Applicant Payment', status RECEIVED.
         $receivables = Receivable::query()
             ->where('agent_id', $agent->id)
@@ -2643,7 +2665,8 @@ class AgentReportController extends Controller
         return [
             'agent'              => $agent->load('branch'),
             'releasedCommission' => $releasedCommission,
-            'previousCommissionRows' => $previousCommissionRows,
+            'previousCommissionRows'  => $previousCommissionRows,
+            'previousCashAdvanceRows' => $previousCashAdvanceRows,
             'cashAdvance'        => $cashAdvance,
             'backoutRepat'       => $backoutRepat,
             'receivables'        => $receivables,
@@ -2784,6 +2807,7 @@ class AgentReportController extends Controller
         // the rule.
         $previousPaymentsByAgent = [];
         $previousCommissionByAgent = [];
+        $previousCashAdvanceByAgent = [];
         if (ModuleAccess::gulfOnly($agencyId)) {
             $prevRows = $this->scopeQueryAgentsByBranch(AgentPreviousPayment::query())
                 ->where('agency_id', $agencyId)
@@ -2796,22 +2820,29 @@ class AgentReportController extends Controller
 
                 // Split on the `kind` column, never on the description text.
                 // See the note in buildReportRows().
-                if (($p->kind ?? 'payment') === 'commission') {
-                    $previousCommissionByAgent[$key] = ($previousCommissionByAgent[$key] ?? 0.0) + $php;
-                } else {
-                    $previousPaymentsByAgent[$key] = ($previousPaymentsByAgent[$key] ?? 0.0) + $php;
+                switch ($p->kind ?? AgentPreviousPayment::KIND_PAYMENT) {
+                    case AgentPreviousPayment::KIND_COMMISSION:
+                        $previousCommissionByAgent[$key] = ($previousCommissionByAgent[$key] ?? 0.0) + $php;
+                        break;
+                    case AgentPreviousPayment::KIND_CASH_ADVANCE:
+                        $previousCashAdvanceByAgent[$key] = ($previousCashAdvanceByAgent[$key] ?? 0.0) + $php;
+                        break;
+                    default:
+                        $previousPaymentsByAgent[$key] = ($previousPaymentsByAgent[$key] ?? 0.0) + $php;
                 }
             }
         }
 
         return $agents
             ->filter(fn (Agent $a) => $agentId === null || (int) $a->id === (int) $agentId)
-            ->map(function (Agent $agent) use ($commission, $cashAdvance, $returnPayment, $backoutByAgent, $paidByAgent, $recAgg, $previousPaymentsByAgent, $previousCommissionByAgent) {
+            ->map(function (Agent $agent) use ($commission, $cashAdvance, $returnPayment, $backoutByAgent, $paidByAgent, $recAgg, $previousPaymentsByAgent, $previousCommissionByAgent, $previousCashAdvanceByAgent) {
                 $key = (int) $agent->id;
                 // Commission released before go-live counts as commission.
                 $comm    = (float) ($commission[$key] ?? 0)
                     + (float) ($previousCommissionByAgent[$key] ?? 0);
-                $ca      = (float) ($cashAdvance[$key] ?? 0);
+                // Imported pre-go-live cash advances are utang like any other.
+                $ca      = (float) ($cashAdvance[$key] ?? 0)
+                    + (float) ($previousCashAdvanceByAgent[$key] ?? 0);
                 $ret     = (float) ($returnPayment[$key] ?? 0);
                 $backout = (float) ($backoutByAgent[$key] ?? 0);
                 $paid    = (float) ($paidByAgent[$key] ?? 0) + (float) ($previousPaymentsByAgent[$key] ?? 0);

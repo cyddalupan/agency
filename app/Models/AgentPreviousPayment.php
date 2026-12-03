@@ -28,6 +28,9 @@ class AgentPreviousPayment extends Model
     /** Commission released before go-live (the credit side of the same release). */
     public const KIND_COMMISSION = 'commission';
 
+    /** Pre-go-live cash advance: utang, counted in the Cash Advance column. */
+    public const KIND_CASH_ADVANCE = 'cash_advance';
+
     protected $fillable = [
         'agency_id',
         'user_id',
