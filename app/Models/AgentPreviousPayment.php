@@ -39,6 +39,7 @@ class AgentPreviousPayment extends Model
         'date',
         'currency',
         'kind',
+        'source_account',
         'amount',
         'particular',
         'deleted_by',

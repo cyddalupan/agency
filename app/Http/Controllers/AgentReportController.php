@@ -2595,7 +2595,7 @@ class AgentReportController extends Controller
                         'date'       => $p->date,
                         'reference'  => null,
                         'applicant'  => $p->applicant?->full_name,
-                        'account'    => 'Previous Cash Advance',
+                        'account'    => $p->source_account ?: 'Previous Cash Advance',
                         'particular' => $p->particular,
                         'amount'     => $php,
                         'currency'   => 'PHP',
@@ -2613,7 +2613,10 @@ class AgentReportController extends Controller
                         'date'       => $p->date,
                         'reference'  => null,
                         'applicant'  => $p->applicant?->full_name,
-                        'account'    => 'Previous Commission',
+                        // Name the account the way the client's own file does:
+                        // "Fit to Work Commission" / "Deployed Commission", never
+                        // a generic "Previous Commission" (client, 2026-12-03).
+                        'account'    => $p->source_account ?: 'Previous Commission',
                         'particular' => $p->particular,
                         'amount'     => $php,
                         'currency'   => 'PHP',
