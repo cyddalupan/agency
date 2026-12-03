@@ -70,7 +70,7 @@
                     <td>{{ $item->applicant?->full_name ?? '—' }}</td>
                     <td>{{ $item->account?->name ?? '—' }}</td>
                     <td>{{ $item->particular ?? '—' }}</td>
-                    <td class="num">{{ $item->currency === 'USD' ? '$' : peso($item->netAmount()) }}</td>
+                    <td class="num">{{ money($item->netAmount(), $item->currency) }}</td>
                 </tr>
             @empty
                 <tr><td colspan="6">No released commission transactions.</td></tr>
@@ -103,7 +103,7 @@
                     <td>{{ $item->applicant?->full_name ?? '—' }}</td>
                     <td>{{ $item->account?->name ?? '—' }}</td>
                     <td>{{ $item->particular ?? '—' }}</td>
-                    <td class="num">{{ $item->currency === 'USD' ? '$' : peso($item->amount) }}</td>
+                    <td class="num">{{ money($item->amount, $item->currency) }}</td>
                 </tr>
             @empty
                 <tr><td colspan="6">No cash advance transactions.</td></tr>
@@ -206,7 +206,7 @@
                     <td>{{ $rp->agent?->name ?? $agent->name }}</td>
                     <td>{{ $rp->applicant?->full_name ?? '—' }}</td>
                     <td>{{ $rp->particular ?? '—' }}</td>
-                    <td class="num">{{ $rp->currency === 'USD' ? '$' : peso($rp->amount) }}</td>
+                    <td class="num">{{ money($rp->amount, $rp->currency) }}</td>
                 </tr>
             @empty
                 <tr><td colspan="7">No return payment entries.</td></tr>

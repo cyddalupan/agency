@@ -853,3 +853,60 @@ if (!function_exists('peso')) {
         return '₱' . $formatted;
     }
 }
+
+if (!function_exists('money')) {
+    /**
+     * Card 6b11483f (2026-12-03): "Dollar Currency Missing Amount".
+     *
+     * Fifteen render sites printed `$item->currency === 'USD' ? '$' : peso(...)`.
+     * The USD branch emitted the dollar SIGN ONLY -- the amount was never
+     * concatenated -- so every USD transaction showed a bare "$" and the client
+     * read it as a blank amount. Measured live before this fix: 2,390 USD line
+     * items on agency 7, and zero dirty currency values, so the comparison was
+     * never the problem.
+     *
+     * One formatter now decides the symbol for every currency, so a new render
+     * site cannot reintroduce the bug and non-PHP currencies (SAR, AED, ...)
+     * stop silently rendering as pesos.
+     *
+     * Display only. Nothing is converted: a USD amount stays a USD amount and
+     * conversion remains CurrencyConverter's job for the totals.
+     *
+     * @param  mixed       $value    number, numeric string, or null
+     * @param  string|null $currency ISO code as stored; case and whitespace are
+     *                               normalised so "usd" and "USD " still render
+     * @param  bool        $signed   false suppresses the sign (absolute values)
+     * @param  int         $decimals digits after the decimal point
+     */
+    function money($value, ?string $currency = null, bool $signed = true, int $decimals = 2): string
+    {
+        $code = strtoupper(trim((string) $currency));
+
+        // PHP keeps its exact previous rendering: the peso() sweep on
+        // 2026-11-26 settled the sign and rounding rules, and this must not
+        // quietly change a peso figure.
+        if ($code === '' || $code === 'PHP') {
+            return peso($value, $signed, $decimals);
+        }
+
+        if ($value === null || $value === '') {
+            $value = 0;
+        }
+        $number = (float) $value;
+        $formatted = number_format(abs($number), $decimals);
+
+        $symbol = match ($code) {
+            'USD' => '$',
+            'EUR' => '€',
+            'GBP' => '£',
+            // Currencies with no unambiguous symbol keep their ISO code so the
+            // figure is never mistaken for pesos.
+            default => $code . ' ',
+        };
+
+        if ($signed && $number < 0 && (float) $formatted !== 0.0) {
+            return '-' . $symbol . $formatted;
+        }
+        return $symbol . $formatted;
+    }
+}

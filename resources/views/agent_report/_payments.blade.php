@@ -59,8 +59,8 @@
                                     @endif
                                 </td>
                                 <td>{{ $p->agent->name ?? '—' }}</td>
-                                <td class="text-right font-semibold align-top whitespace-nowrap">{{ $p->currency === 'USD' ? '$' : peso((float) $p->payment) }}</td>
-                                <td class="text-right opacity-60 align-top whitespace-nowrap">{{ $p->currency === 'USD' ? '$' : peso((float) $p->amount) }}</td>
+                                <td class="text-right font-semibold align-top whitespace-nowrap">{{ money($p->payment, $p->currency) }}</td>
+                                <td class="text-right opacity-60 align-top whitespace-nowrap">{{ money($p->amount, $p->currency) }}</td>
                                 <td>{{ $p->account->name ?? '—' }}</td>
                                 <td class="max-w-[26rem] whitespace-normal break-words align-top" title="{{ $p->particular }}">{{ $p->particular ?? '—' }}</td>
                                 <td class="whitespace-nowrap align-top">

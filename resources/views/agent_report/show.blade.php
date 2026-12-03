@@ -101,7 +101,7 @@
                                 <td class="opacity-40">—</td>
                                 <td>{{ $item->account?->name ?? '—' }}</td>
                                 <td class="max-w-[26rem] whitespace-normal break-words align-top" title="{{ $item->particular }}">{{ $item->particular ?? '—' }}</td>
-                                <td class="text-right font-mono align-top whitespace-nowrap">{{ $item->currency === 'USD' ? '$' : peso($item->netAmount()) }}</td>
+                                <td class="text-right font-mono align-top whitespace-nowrap">{{ money($item->netAmount(), $item->currency) }}</td>
                             </tr>
                         @empty
                             @if(($previousCommissionRows ?? collect())->isEmpty())
@@ -171,7 +171,7 @@
                                 <td class="opacity-40">—</td>
                                 <td>{{ $item->account?->name ?? '—' }}</td>
                                 <td class="max-w-[26rem] whitespace-normal break-words align-top" title="{{ $item->particular }}">{{ $item->particular ?? '—' }}</td>
-                                <td class="text-right font-mono align-top whitespace-nowrap">{{ $item->currency === 'USD' ? '$' : peso($item->amount) }}</td>
+                                <td class="text-right font-mono align-top whitespace-nowrap">{{ money($item->amount, $item->currency) }}</td>
                             </tr>
                         @empty
                             @if($prevCa->isEmpty())
@@ -338,7 +338,7 @@
                                 <td>{{ $rp->agent?->name ?? $agent->name }}</td>
                                 <td>{{ $rp->applicant?->full_name ?? '—' }}</td>
                                 <td class="max-w-[26rem] whitespace-normal break-words align-top" title="{{ $rp->particular }}">{{ $rp->particular ?? '—' }}</td>
-                                <td class="text-right font-mono align-top whitespace-nowrap">{{ $rp->currency === 'USD' ? '$' : peso($rp->amount) }}</td>
+                                <td class="text-right font-mono align-top whitespace-nowrap">{{ money($rp->amount, $rp->currency) }}</td>
                             </tr>
                         @empty
                             <tr>

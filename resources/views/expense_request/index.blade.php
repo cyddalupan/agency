@@ -363,7 +363,7 @@
                                             @if((float) $item->amount === 0.0 && (float) ($item->payment ?? 0) === 0.0)
                                                 <span class="opacity-50" title="No amount recorded on this line. See Particular.">—</span>
                                             @else
-                                                {{ $item->currency === 'USD' ? '$' : peso((float) ($item->amount - ($item->payment ?? 0))) }}
+                                                {{ money((float) ($item->amount - ($item->payment ?? 0)), $item->currency) }}
                                             @endif
                                             @if((float) ($item->payment ?? 0) > 0)
                                                 <span class="block text-xs font-normal opacity-60" title="Original {{ number_format((float) $item->amount, 2) }} less payment {{ number_format((float) $item->payment, 2) }}">
@@ -483,7 +483,7 @@
                                             <td>{{ $member['applicant'] ?? '—' }}</td>
                                             <td>{{ $member['agent'] ?? '—' }}</td>
                                             <td class="text-right font-semibold whitespace-nowrap">
-                                                {{ $member['currency'] === 'USD' ? '$' : peso($member['amount'] - $member['payment']) }}
+                                                {{ money($member['amount'] - $member['payment'], $member['currency']) }}
                                             </td>
                                             <td>{{ $member['account'] ?? '—' }}</td>
                                             <td class="col-particular"><span class="particular-text">{{ $member['particular'] ?? '—' }}</span></td>

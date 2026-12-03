@@ -46,7 +46,7 @@
                                 <td>{{ $item->agent?->name ?? '—' }}</td>
                                 <td>{{ $item->currency }}</td>
                                 <td class="text-right font-semibold align-top whitespace-nowrap">
-                                    {{ $item->currency === 'USD' ? '$' : peso((float) $item->amount) }}
+                                    {{ money($item->amount, $item->currency) }}
                                 </td>
                                 <td class="text-right opacity-70 align-top whitespace-nowrap">
                                     @if($item->currency === 'USD')
@@ -128,7 +128,7 @@
                                 <td>{{ $item->agent?->name ?? '—' }}</td>
                                 <td>{{ $item->currency }}</td>
                                 <td class="text-right font-semibold align-top whitespace-nowrap">
-                                    {{ $item->currency === 'USD' ? '$' : peso((float) $item->amount) }}
+                                    {{ money($item->amount, $item->currency) }}
                                 </td>
                                 <td class="text-right opacity-70 align-top whitespace-nowrap">
                                     @if($item->currency === 'USD')

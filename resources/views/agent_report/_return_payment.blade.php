@@ -33,7 +33,7 @@
                                 <td>{{ $item->agent?->name ?? '—' }}</td>
                                 <td>{{ $item->applicant ? $item->applicant->last_name . ', ' . $item->applicant->first_name : '—' }}</td>
                                 <td class="text-right font-semibold align-top whitespace-nowrap">
-                                    {{ $item->currency === 'USD' ? '$' : peso((float) $item->amount) }}
+                                    {{ money($item->amount, $item->currency) }}
                                     @if($item->currency === 'USD')
                                         <span class="block text-xs font-normal opacity-60">≈ {{ peso($phpEquivalent) }}</span>
                                     @endif

@@ -69,11 +69,11 @@
                                 <td>{{ $p->agent->name ?? '—' }}</td>
                                 <td>{{ $p->currency ?: 'PHP' }}</td>
                                 <td class="max-w-[26rem] whitespace-normal break-words align-top" title="{{ $p->particular }}">{{ $p->particular ?? '—' }}</td>
-                                <td class="text-right font-semibold align-top whitespace-nowrap">{{ ($p->currency === 'USD') ? '$' : peso((float) $p->amount) }}</td>
+                                <td class="text-right font-semibold align-top whitespace-nowrap">{{ money($p->amount, $p->currency) }}</td>
                                 <td class="whitespace-nowrap align-top">
                                     @if($canDeleteTransactions ?? false)
                                         <button type="button" class="btn btn-xs btn-error btn-outline"
-                                                onclick="openTxDelete(@js(route('agent_report.previous_payment.destroy', $p)), @js('Previous Payment · ' . ($p->date?->format('M d, Y') ?? 'no date') . ' · ' . ($p->currency === 'USD' ? '$' : '₱') . number_format((float) $p->amount, 2) . ' · ' . ($p->agent->name ?? 'no agent')))">Delete</button>
+                                                onclick="openTxDelete(@js(route('agent_report.previous_payment.destroy', $p)), @js('Previous Payment · ' . ($p->date?->format('M d, Y') ?? 'no date') . ' · ' . money($p->amount, $p->currency) . ' · ' . ($p->agent->name ?? 'no agent')))">Delete</button>
                                     @endif
                                 </td>
                             </tr>
