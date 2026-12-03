@@ -145,8 +145,12 @@ class ReceivableController extends Controller
             ->when($user && $user->isBranchLocked(), fn ($q) => $q->whereHas('agent', function ($agentQ) use ($user) {
                 $agentQ->where('branch_id', $user->branch_id)->orWhereNull('branch_id');
             }))
-            ->orderBy('last_name')
+            // Applicant dropdown order (Josh 2026-12-03): first name A-Z, with
+            // names that do not start with a letter grouped at the top.
+            ->orderByRaw("CASE WHEN TRIM(first_name) REGEXP '^[A-Za-z\u{00D1}\u{00F1}]' THEN 1 ELSE 0 END")
             ->orderBy('first_name')
+            ->orderBy('last_name')
+            ->orderBy('id')
             ->get(['id', 'agent_id', 'first_name', 'middle_name', 'last_name', 'suffix']);
 
         return view('receivable.create', [
@@ -291,7 +295,10 @@ class ReceivableController extends Controller
             'record'         => $receivable,
             'isEdit'         => true,
             'agents'         => $agents->orderBy('name')->get(),
-            'applicants'     => $applicants->orderBy('last_name')->orderBy('first_name')->get(['id', 'agent_id', 'first_name', 'middle_name', 'last_name', 'suffix']),
+            'applicants'     => $applicants
+                ->orderByRaw("CASE WHEN TRIM(first_name) REGEXP '^[A-Za-z\u{00D1}\u{00F1}]' THEN 1 ELSE 0 END")
+                ->orderBy('first_name')->orderBy('last_name')->orderBy('id')
+                ->get(['id', 'agent_id', 'first_name', 'middle_name', 'last_name', 'suffix']),
             'code'           => $receivable->code,
             'accounts'       => Receivable::ACCOUNTS,
             'debitAccounts'  => Receivable::DEBIT_ACCOUNTS,
