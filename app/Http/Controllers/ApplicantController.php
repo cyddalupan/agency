@@ -1683,9 +1683,17 @@ class ApplicantController extends Controller
         // Type tab. HOUSEHOLD is shown first but SKILLED stays the default
         // landing tab; 'all' means no type filter at all. (Mjolnir
         // "Skilled Applicants" 2026-10-08, Toybits filtering fix 2026-10-22.)
+        //
+        // (Toybits 2026-12-03, card "Display All Types") The landing tab is now
+        // ALL TYPES. Gulf asked to stop having to click it on every visit.
+        // An absent or unrecognised type means 'all'; an explicit type still
+        // filters, so a bookmarked or reloaded SKILLED view keeps working.
+        // Note this is `! in_array(...)`, not a truthiness test: 'all' is a
+        // non-empty string so it would survive either way, but the guard now
+        // lands on 'all' rather than silently falling back to SKILLED.
         $type = $request->input('type');
         if (! in_array($type, [Applicant::TYPE_SKILLED, Applicant::TYPE_HOUSEHOLD, Applicant::TYPE_PROFESSIONAL, 'all'], true)) {
-            $type = Applicant::TYPE_SKILLED;
+            $type = 'all';
         }
         if ($type !== 'all') {
             $query->ofType($type);

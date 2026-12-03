@@ -58,7 +58,9 @@
          counters, FINAS keeps them; ALL TYPES always shows its count.
          Card 6af82438 adds PROFESSIONAL on FINAS and CSDI only. --}}
     @php
-        $activeType = $type ?? 'skilled';
+        // (Toybits 2026-12-03) Landing tab is ALL TYPES, matching the
+        // controller: an absent type no longer highlights SKILLED.
+        $activeType = $type ?? 'all';
         $showProfessional = \App\Models\Applicant::hasProfessionalTab(auth()->user()->agency_id ?? null);
     @endphp
     <div class="grid {{ $showProfessional ? 'grid-cols-4' : 'grid-cols-3' }} gap-3 mb-6 rounded-2xl bg-base-200/70 p-2 border border-base-300">
