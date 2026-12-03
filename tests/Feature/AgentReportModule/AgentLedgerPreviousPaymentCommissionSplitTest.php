@@ -134,6 +134,16 @@ class AgentLedgerPreviousPaymentCommissionSplitTest extends TestCase
             'Agent Ledger balance must match the Agents Report table.');
         $this->assertGreaterThan(0, $data['balance'],
             'Regression: the client screenshot showed -168,413.26 on this page.');
+
+        // The client's next complaint (Cyd 2026-12-03): the total said 321,842.00
+        // but the ROWS under it only added to 17,965.00, because the previous
+        // commission was folded into the total without being listed.
+        $listed = $data['releasedCommission']->sum(fn ($i) => $i->netAmount())
+            + $data['previousCommissionRows']->sum('amount');
+        $this->assertCount(1, $data['previousCommissionRows'],
+            'Previous commission rows must be listed in the Released Commission table.');
+        $this->assertEqualsWithDelta($data['totalCommission'], $listed, 0.01,
+            'The Released Commission ROWS must add up to the displayed Total Commission.');
     }
 
     #[Test]

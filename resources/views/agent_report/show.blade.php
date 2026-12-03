@@ -104,13 +104,31 @@
                                 <td class="text-right font-mono align-top whitespace-nowrap">{{ $item->currency === 'USD' ? '$' : peso($item->netAmount()) }}</td>
                             </tr>
                         @empty
+                            @if(($previousCommissionRows ?? collect())->isEmpty())
                             <tr>
                                 <td colspan="7" class="text-center py-10 opacity-50">
                                     <span class="text-3xl block mb-1">🪙</span>
                                     No released commission transactions.
                                 </td>
                             </tr>
+                            @endif
                         @endforelse
+
+                        {{-- Commission earned before go-live, uploaded as Previous
+                             Payment history. It is part of Total Commission, so it
+                             must be visible as rows here or the total contradicts
+                             the list (client, Cyd 2026-12-03). --}}
+                        @foreach(($previousCommissionRows ?? collect()) as $prev)
+                            <tr class="hover transition-colors">
+                                <td class="whitespace-nowrap">{{ \App\Support\Display::recorded($prev['date'], null) }}</td>
+                                <td class="font-mono text-xs">—</td>
+                                <td>{{ $prev['applicant'] ?? '—' }}</td>
+                                <td class="opacity-40">—</td>
+                                <td>{{ $prev['account'] }}</td>
+                                <td class="max-w-[26rem] whitespace-normal break-words align-top" title="{{ $prev['particular'] }}">{{ $prev['particular'] ?? '—' }}</td>
+                                <td class="text-right font-mono align-top whitespace-nowrap">{{ peso($prev['amount']) }}</td>
+                            </tr>
+                        @endforeach
                     </tbody>
                     <tfoot class="bg-base-200/80 font-bold">
                         <tr>

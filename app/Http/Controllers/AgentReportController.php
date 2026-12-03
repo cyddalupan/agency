@@ -2566,6 +2566,7 @@ class AgentReportController extends Controller
         // is applied here: commission-labelled rows feed Total Commission,
         // everything else stays a payment.
         $previousCommissionTotal = 0.0;
+        $previousCommissionRows = collect();
         if (ModuleAccess::gulfOnly($agencyId)) {
             $previousRows = AgentPreviousPayment::query()
                 ->where('agency_id', $agencyId)
@@ -2573,12 +2574,25 @@ class AgentReportController extends Controller
                 ->with(['applicant'])
                 ->get();
 
-            $previousPaymentsForTable = $previousRows->map(function (AgentPreviousPayment $p) use ($agent, $converter, &$previousCommissionTotal) {
+            $previousPaymentsForTable = $previousRows->map(function (AgentPreviousPayment $p) use ($agent, $converter, &$previousCommissionTotal, &$previousCommissionRows) {
                 $php = $converter->toPhp((float) $p->amount, $p->currency);
 
                 if (stripos((string) $p->particular, 'COMM') !== false) {
                     // Earned pre-go-live: credit it as commission, not payment.
+                    // These rows must also be LISTED under Released Commission,
+                    // otherwise the table total claims 321,842.00 while the rows
+                    // beneath it only add to 17,965.00 (client, Cyd 2026-12-03).
                     $previousCommissionTotal += $php;
+
+                    $previousCommissionRows->push([
+                        'date'       => $p->date,
+                        'reference'  => null,
+                        'applicant'  => $p->applicant?->full_name,
+                        'account'    => 'Previous Payment',
+                        'particular' => $p->particular,
+                        'amount'     => $php,
+                        'currency'   => 'PHP',
+                    ]);
 
                     return null;
                 }
@@ -2623,6 +2637,7 @@ class AgentReportController extends Controller
         return [
             'agent'              => $agent->load('branch'),
             'releasedCommission' => $releasedCommission,
+            'previousCommissionRows' => $previousCommissionRows,
             'cashAdvance'        => $cashAdvance,
             'backoutRepat'       => $backoutRepat,
             'receivables'        => $receivables,
