@@ -2556,24 +2556,46 @@ class AgentReportController extends Controller
         // Previous Payment (Gulf only, card 6b056b38): pre-go-live history rows,
         // listed in the same Payment table and counted in Total Payment, so this
         // page matches the Agents table (buildReportRows()).
+        //
+        // (Cyd 2026-12-03) Most of these rows are commission the agent had
+        // already earned before go-live ("... PD FR. DEP COMM"), not money paid
+        // out. Booking them all as `payment` subtracted the agent's own
+        // commission and drove the ledger negative - agent 1106 read -168,413.26
+        // here while the Agents table (buildReportRows()) had already been fixed
+        // and showed +135,463.74. The two screens must agree, so the same split
+        // is applied here: commission-labelled rows feed Total Commission,
+        // everything else stays a payment.
+        $previousCommissionTotal = 0.0;
         if (ModuleAccess::gulfOnly($agencyId)) {
-            $payments = $payments->concat(
-                AgentPreviousPayment::query()
-                    ->where('agency_id', $agencyId)
-                    ->where('agent_id', $agent->id)
-                    ->with(['applicant'])
-                    ->get()
-                    ->map(fn (AgentPreviousPayment $p) => [
-                        'date'       => $p->date,
-                        'created_at' => $p->created_at,
-                        'account'    => 'Previous Payment',
-                        'agent'      => $agent->name,
-                        'applicant'  => $p->applicant?->full_name,
-                        'amount'     => $converter->toPhp((float) $p->amount, $p->currency),
-                        'particular' => $p->particular,
-                        'source'     => 'previous_payment',
-                    ])
-            );
+            $previousRows = AgentPreviousPayment::query()
+                ->where('agency_id', $agencyId)
+                ->where('agent_id', $agent->id)
+                ->with(['applicant'])
+                ->get();
+
+            $previousPaymentsForTable = $previousRows->map(function (AgentPreviousPayment $p) use ($agent, $converter, &$previousCommissionTotal) {
+                $php = $converter->toPhp((float) $p->amount, $p->currency);
+
+                if (stripos((string) $p->particular, 'COMM') !== false) {
+                    // Earned pre-go-live: credit it as commission, not payment.
+                    $previousCommissionTotal += $php;
+
+                    return null;
+                }
+
+                return [
+                    'date'       => $p->date,
+                    'created_at' => $p->created_at,
+                    'account'    => 'Previous Payment',
+                    'agent'      => $agent->name,
+                    'applicant'  => $p->applicant?->full_name,
+                    'amount'     => $php,
+                    'particular' => $p->particular,
+                    'source'     => 'previous_payment',
+                ];
+            })->filter()->values();
+
+            $payments = $payments->concat($previousPaymentsForTable);
         }
 
         $payments = $payments
@@ -2582,6 +2604,10 @@ class AgentReportController extends Controller
 
         $totalBackoutRepat = (float) $backoutRepat->sum('amount');
         $totalPayment      = (float) $payments->sum('amount');
+
+        // Commission already earned pre-go-live counts toward Total Commission,
+        // matching the Agents table (buildReportRows()).
+        $totalCommission += $previousCommissionTotal;
 
         // Receivables: Receivable module, account 'Agents & Applicant Payment', status RECEIVED.
         $receivables = Receivable::query()
