@@ -2719,31 +2719,55 @@ class AgentReportController extends Controller
             ->get()
             ->keyBy('agent_id');
 
-        // Previous Payment (Gulf only, card 6b056b38): history rows are money
-        // already paid to the agent, so they add to Payments — and therefore
-        // reduce the Balance — exactly like a recorded payment on a transaction.
+        // Previous Payment (Gulf only, card 6b056b38).
+        //
+        // These rows are NOT all money paid out. Most of them are commission the
+        // agent had already earned before go-live — the particular reads
+        // "<APPLICANT> PD FR. DEP COMM" / "PD FR. FTW COMM". Booking that as
+        // `paid` deducted the agent's own commission from their balance.
+        //
+        // Measured 2026-12-03 on agency 7: of 1,913 live rows, 1,527
+        // (₱13,470,333.44) are commission-labelled and 386 (₱6,430,217.36) are
+        // not — those are replacement/buy-out payments
+        // ("MAE JARANGUE REPLACEMENT FOR VANESSA MALICIA", ₱50,000) and medical
+        // closings ("...TO CLOSED THE MEDICAL EXPENSES"), which really are money
+        // paid to the agent. So the two sides must be split; flipping all of
+        // them would have over-credited the agency by ₱6.4M.
+        //
+        // Agent 1106 (Emelyn Paggao) is the reported case: her commission tab
+        // showed ₱17,965 while ₱324,077 sat on the paid side, making the balance
+        // structurally negative (-168,413.26).
+        //
+        // Card note: the split is a heuristic on free text until a proper
+        // `kind`/`ledger_side` column exists on agent_previous_payments.
         $previousPaymentsByAgent = [];
+        $previousCommissionByAgent = [];
         if (ModuleAccess::gulfOnly($agencyId)) {
-            $prevAgg = $this->scopeQueryAgentsByBranch(AgentPreviousPayment::query())
+            $prevRows = $this->scopeQueryAgentsByBranch(AgentPreviousPayment::query())
                 ->where('agency_id', $agencyId)
                 ->whereNotNull('agent_id')
-                ->select('agent_id', 'currency')
-                ->selectRaw('COALESCE(SUM(amount),0) as total')
-                ->groupBy('agent_id', 'currency')
-                ->get();
+                ->get(['agent_id', 'currency', 'amount', 'particular']);
 
-            foreach ($prevAgg as $p) {
+            foreach ($prevRows as $p) {
                 $key = (int) $p->agent_id;
-                $previousPaymentsByAgent[$key] = ($previousPaymentsByAgent[$key] ?? 0.0)
-                    + $converter->toPhp((float) $p->total, (string) $p->currency);
+                $php = $converter->toPhp((float) $p->amount, (string) $p->currency);
+
+                if (stripos((string) $p->particular, 'COMM') !== false) {
+                    $previousCommissionByAgent[$key] = ($previousCommissionByAgent[$key] ?? 0.0) + $php;
+                } else {
+                    $previousPaymentsByAgent[$key] = ($previousPaymentsByAgent[$key] ?? 0.0) + $php;
+                }
             }
         }
 
         return $agents
             ->filter(fn (Agent $a) => $agentId === null || (int) $a->id === (int) $agentId)
-            ->map(function (Agent $agent) use ($commission, $cashAdvance, $returnPayment, $backoutByAgent, $paidByAgent, $recAgg, $previousPaymentsByAgent) {
+            ->map(function (Agent $agent) use ($commission, $cashAdvance, $returnPayment, $backoutByAgent, $paidByAgent, $recAgg, $previousPaymentsByAgent, $previousCommissionByAgent) {
                 $key = (int) $agent->id;
-                $comm    = (float) ($commission[$key] ?? 0);
+                // Commission already earned pre-go-live lives in the previous
+                // payment history, so it counts as commission, not as payment.
+                $comm    = (float) ($commission[$key] ?? 0)
+                    + (float) ($previousCommissionByAgent[$key] ?? 0);
                 $ca      = (float) ($cashAdvance[$key] ?? 0);
                 $ret     = (float) ($returnPayment[$key] ?? 0);
                 $backout = (float) ($backoutByAgent[$key] ?? 0);
