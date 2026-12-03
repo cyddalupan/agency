@@ -189,4 +189,29 @@ class AgentLedgerPreviousPaymentCommissionSplitTest extends TestCase
         $this->assertEqualsWithDelta($table['commission'], $ledger['totalCommission'], 0.01,
             'Commission must agree across both screens.');
     }
+
+    #[Test]
+    public function a_com_typo_still_counts_as_commission(): void
+    {
+        // The client's data has "FTW COM" (one M) on agent 1220. Matching only
+        // "COMM" booked that PHP 5,000 as money paid and made the balance -5,000.
+        $fitToWork = $this->account('Fit to work');
+        $cashAdvance = $this->account('Cash advance');
+
+        $this->releasedItem($fitToWork, 5000.00);
+        $this->previousPayment(5000.00, 'JENALYN LINDA PAYMENT FR. FTW COM');
+
+        $this->actingAs($this->user);
+
+        $controller = app(\App\Http\Controllers\AgentReportController::class);
+        $method = new \ReflectionMethod($controller, 'agentLedgerData');
+        $method->setAccessible(true);
+        $data = $method->invoke($controller, $this->agent->fresh());
+
+        $this->assertEqualsWithDelta(10000.00, $data['totalCommission'], 0.01,
+            '"COM" must be read as commission, the same as "COMM".');
+        $this->assertEqualsWithDelta(0.00, $data['totalPayment'], 0.01);
+        $this->assertEqualsWithDelta(0.00, $data['balance'], 0.01,
+            'Regression: this row used to make the balance -5,000.00.');
+    }
 }

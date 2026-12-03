@@ -58,6 +58,23 @@ class AgentReportController extends Controller
     private const CASH_ADVANCE_ACCOUNT_NAMES = ['Cash advance', 'Agent Advances'];
 
     /**
+     * Does a Previous Payment description say the row is commission the agent
+     * already earned before go-live?
+     *
+     * The client's own data writes "COMM" almost everywhere but contains at
+     * least one "COM" typo ("JENALYN LINDA PAYMENT FR. FTW COM", PHP 5,000 on
+     * agent 1220). Matching only "COMM" left that row counted as money paid,
+     * which pushed that agent's balance negative. Match the stem "COM" instead
+     * and require it to be a standalone word so "COMMISSION", "COMM" and "COM"
+     * all qualify without matching unrelated words.
+     */
+    private function previousPaymentIsCommission(?string $particular): bool
+    {
+        return preg_match('/\bCOM+\b|\bCOMMISSION\b/i', (string) $particular) === 1;
+    }
+
+
+    /**
      * 5-tab Agents Report page.
      *
      * Tabs (card 6afae127: the Commission tab was removed by aa87fe4b and
@@ -2577,7 +2594,7 @@ class AgentReportController extends Controller
             $previousPaymentsForTable = $previousRows->map(function (AgentPreviousPayment $p) use ($agent, $converter, &$previousCommissionTotal, &$previousCommissionRows) {
                 $php = $converter->toPhp((float) $p->amount, $p->currency);
 
-                if (stripos((string) $p->particular, 'COMM') !== false) {
+                if ($this->previousPaymentIsCommission($p->particular)) {
                     // Earned pre-go-live: credit it as commission, not payment.
                     // These rows must also be LISTED under Released Commission,
                     // otherwise the table total claims 321,842.00 while the rows
@@ -2793,7 +2810,7 @@ class AgentReportController extends Controller
                 $key = (int) $p->agent_id;
                 $php = $converter->toPhp((float) $p->amount, (string) $p->currency);
 
-                if (stripos((string) $p->particular, 'COMM') !== false) {
+                if ($this->previousPaymentIsCommission($p->particular)) {
                     $previousCommissionByAgent[$key] = ($previousCommissionByAgent[$key] ?? 0.0) + $php;
                 } else {
                     $previousPaymentsByAgent[$key] = ($previousPaymentsByAgent[$key] ?? 0.0) + $php;
