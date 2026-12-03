@@ -834,6 +834,22 @@ class ExpenseRequestController extends Controller
                 $beforeItems = $expenseRequest->items()->get()
                     ->mapWithKeys(fn ($i) => [$i->id => $i->getAttributes()])
                     ->all();
+
+                // (Toybits 2026-12-03, card "NO LINE ITEMS") Every request must
+                // keep at least one line. This delete has no floor: if $keptIds
+                // is empty -- a stale page, a line id that no longer belongs to
+                // this request, a lost hidden input -- whereNotIn('id', []) is
+                // TRUE for every row and the request is silently emptied. The
+                // caller still gets a success message, and the list then shows
+                // "No line items" on a request that was fully valid.
+                // Reproduced on a live request and rolled back: one line in,
+                // zero lines out. 318 agency-7 requests sit in that state today.
+                if (empty($keptIds) && ! empty($beforeItems)) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'lines' => 'This request would end up with no line items. Keep at least one line and save again.',
+                    ]);
+                }
+
                 $expenseRequest->items()->whereNotIn('id', $keptIds)->delete();
 
                 $this->writeEditHistory($expenseRequest, $originalHeader, $originalItems);
@@ -1065,6 +1081,17 @@ class ExpenseRequestController extends Controller
                         'account_id'         => $account->id,
                         'particular'         => $line['particular'] ?? null,
                         'file_path'          => $lineFilePaths[$index] ?? null,
+                    ]);
+                }
+
+                // (Toybits 2026-12-03, card "NO LINE ITEMS") Belt and braces:
+                // the loop above creates one item per validated line, and
+                // validation already requires min:1, so this should be
+                // unreachable. It stays as a hard stop so a future change to
+                // the line handling cannot commit a parent with no children.
+                if ($parent->items()->count() === 0) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'lines' => 'An expense request needs at least one line item.',
                     ]);
                 }
 
