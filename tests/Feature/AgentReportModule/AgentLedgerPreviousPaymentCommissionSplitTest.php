@@ -5,26 +5,25 @@ namespace Tests\Feature\AgentReportModule;
 use App\Models\Account;
 use App\Models\Agency;
 use App\Models\Agent;
-use App\Models\AgentDeduction;
 use App\Models\AgentPreviousPayment;
 use App\Models\Branch;
 use App\Models\ExpenseRequest;
 use App\Models\ExpenseRequestItem;
 use App\Models\User;
+use App\Http\Controllers\AgentReportController;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 /**
- * Cyd 2026-12-03: the client screenshotted the AGENT LEDGER page (agents-report/
- * ledger/{agent}) still showing -168,413.26 for Emelyn Paggao (agent 1106) after
- * the Agents Report TABLE had been fixed.
+ * The Agent Ledger drill-down (agents-report/ledger/{agent}) builds its totals
+ * separately from the Agents Report table. Both must apply the same `kind` rule,
+ * or the client sees one number in the list and another after clicking through —
+ * which is exactly what happened on 2026-12-03 and cost several rounds of
+ * "still not fixed".
  *
- * There are two independent balance builders:
- *   buildReportRows()    - the Agents Report table
- *   agentLedgerData()    - the single-agent Agent Ledger drill-down
- * The commission split was applied only to the first, so the two screens
- * disagreed. This test pins the ledger to the same figures.
+ * Every table on the ledger must also LIST the rows its total claims, so the
+ * reader can add the column up themselves.
  */
 class AgentLedgerPreviousPaymentCommissionSplitTest extends TestCase
 {
@@ -60,7 +59,7 @@ class AgentLedgerPreviousPaymentCommissionSplitTest extends TestCase
         ]);
     }
 
-    private function releasedItem(Account $account, float $amount, float $payment = 0): void
+    private function releasedItem(Account $account, float $amount, float $payment = 0): ExpenseRequestItem
     {
         $request = ExpenseRequest::create([
             'agency_id'    => $this->agency->id,
@@ -71,7 +70,7 @@ class AgentLedgerPreviousPaymentCommissionSplitTest extends TestCase
             'branch_id'    => $this->branch->id,
         ]);
 
-        ExpenseRequestItem::create([
+        return ExpenseRequestItem::create([
             'expense_request_id' => $request->id,
             'branch_id'          => $this->branch->id,
             'charge'             => 'agent',
@@ -85,7 +84,7 @@ class AgentLedgerPreviousPaymentCommissionSplitTest extends TestCase
         ]);
     }
 
-    private function previousPayment(float $amount, string $particular): void
+    private function previousRow(float $amount, string $particular, string $kind): void
     {
         AgentPreviousPayment::create([
             'agency_id'  => $this->agency->id,
@@ -93,125 +92,96 @@ class AgentLedgerPreviousPaymentCommissionSplitTest extends TestCase
             'date'       => '2026-10-01',
             'amount'     => $amount,
             'currency'   => 'PHP',
+            'kind'       => $kind,
             'particular' => $particular,
         ]);
     }
 
-    #[Test]
-    public function the_agent_ledger_credits_commission_labelled_previous_payments(): void
+    private function ledger(): array
     {
-        $fitToWork = $this->account('Fit to work');
-        $cashAdvance = $this->account('Cash advance');
-
-        $this->releasedItem($fitToWork, 17965.00);
-        $this->releasedItem($cashAdvance, 27800.00);
-        $this->releasedItem($fitToWork, 25000.00, 25000.00);
-
-        $this->previousPayment(303877.00, 'JENNYLYN ACABA PD FR. FTW COMM');
-        $this->previousPayment(20200.00, 'MAE JARANGUE REPLACEMENT FOR VANESSA MALICIA');
-
-        AgentDeduction::create([
-            'agency_id' => $this->agency->id,
-            'agent_id'  => $this->agent->id,
-            'account'   => AgentDeduction::ACCOUNT_DEDUCTION,
-            'amount'    => 152863.74,
-            'date'      => '2026-10-01',
-        ]);
-
         $this->actingAs($this->user);
 
-        $controller = app(\App\Http\Controllers\AgentReportController::class);
+        $controller = app(AgentReportController::class);
         $method = new \ReflectionMethod($controller, 'agentLedgerData');
         $method->setAccessible(true);
 
-        $data = $method->invoke($controller, $this->agent->fresh());
-
-        $this->assertEqualsWithDelta(321842.00, $data['totalCommission'], 0.01,
-            'Total Commission must include commission-labelled previous payments.');
-        $this->assertEqualsWithDelta(45200.00, $data['totalPayment'], 0.01,
-            'Only genuine payments count: 20,200 previous + 25,000 item payment.');
-        $this->assertEqualsWithDelta(135463.74, $data['balance'], 0.01,
-            'Agent Ledger balance must match the Agents Report table.');
-        $this->assertGreaterThan(0, $data['balance'],
-            'Regression: the client screenshot showed -168,413.26 on this page.');
-
-        // The client's next complaint (Cyd 2026-12-03): the total said 321,842.00
-        // but the ROWS under it only added to 17,965.00, because the previous
-        // commission was folded into the total without being listed.
-        $listed = $data['releasedCommission']->sum(fn ($i) => $i->netAmount())
-            + $data['previousCommissionRows']->sum('amount');
-        $this->assertCount(1, $data['previousCommissionRows'],
-            'Previous commission rows must be listed in the Released Commission table.');
-        $this->assertEqualsWithDelta($data['totalCommission'], $listed, 0.01,
-            'The Released Commission ROWS must add up to the displayed Total Commission.');
+        return $method->invoke($controller, $this->agent->fresh());
     }
 
     #[Test]
-    public function the_ledger_and_the_agents_table_report_the_same_balance(): void
+    public function the_ledger_credits_commission_releases_and_pays_only_deductions(): void
+    {
+        $fitToWork = $this->account('Fit to work');
+
+        $this->releasedItem($fitToWork, 17965.00);
+        $this->previousRow(869123.00, 'FULL COMM - RELEASED', AgentPreviousPayment::KIND_COMMISSION);
+        $this->previousRow(324077.00, 'JENNYLYN ACABA PD. FR. FTW COMM', AgentPreviousPayment::KIND_PAYMENT);
+
+        $data = $this->ledger();
+
+        $this->assertEqualsWithDelta(887088.00, $data['totalCommission'], 0.01,
+            'Commission must include the imported releases.');
+        $this->assertEqualsWithDelta(324077.00, $data['totalPayment'], 0.01,
+            'Payment must include the imported deductions.');
+    }
+
+    #[Test]
+    public function the_ledger_and_the_report_table_always_agree(): void
     {
         $fitToWork = $this->account('Fit to work');
         $cashAdvance = $this->account('Cash advance');
 
         $this->releasedItem($fitToWork, 17965.00);
         $this->releasedItem($cashAdvance, 27800.00);
-        $this->releasedItem($fitToWork, 25000.00, 25000.00);
-        $this->previousPayment(303877.00, 'JENNYLYN ACABA PD FR. FTW COMM');
-        $this->previousPayment(20200.00, 'MAE JARANGUE REPLACEMENT FOR VANESSA MALICIA');
 
-        AgentDeduction::create([
-            'agency_id' => $this->agency->id,
-            'agent_id'  => $this->agent->id,
-            'account'   => AgentDeduction::ACCOUNT_DEDUCTION,
-            'amount'    => 152863.74,
-            'date'      => '2026-10-01',
-        ]);
+        $this->previousRow(869123.00, 'FULL COMM - RELEASED', AgentPreviousPayment::KIND_COMMISSION);
+        $this->previousRow(324077.00, 'JENALYN LINDA PAYMENT FR. FTW COM', AgentPreviousPayment::KIND_PAYMENT);
+        $this->previousRow(20200.00, 'MAE JARANGUE REPLACEMENT FOR VANESSA MALICIA', AgentPreviousPayment::KIND_PAYMENT);
 
         $this->actingAs($this->user);
+        $controller = app(AgentReportController::class);
 
-        $controller = app(\App\Http\Controllers\AgentReportController::class);
-
-        $ledgerMethod = new \ReflectionMethod($controller, 'agentLedgerData');
-        $ledgerMethod->setAccessible(true);
-        $ledger = $ledgerMethod->invoke($controller, $this->agent->fresh());
-
-        $rowsMethod = new \ReflectionMethod($controller, 'buildReportRows');
-        $rowsMethod->setAccessible(true);
-        $rows = $rowsMethod->invoke(
+        $tableMethod = new \ReflectionMethod($controller, 'buildReportRows');
+        $tableMethod->setAccessible(true);
+        $table = $tableMethod->invoke(
             $controller,
             Agent::where('agency_id', $this->agency->id)->get(),
             new \App\Services\CurrencyConverter(),
             $this->agent->id
-        );
-        $table = $rows->first();
+        )->first();
 
-        $this->assertEqualsWithDelta($table['balance'], $ledger['balance'], 0.01,
-            'The Agents Report table and the Agent Ledger drill-down must agree.');
+        $ledger = $this->ledger();
+
         $this->assertEqualsWithDelta($table['commission'], $ledger['totalCommission'], 0.01,
-            'Commission must agree across both screens.');
+            'Table commission and ledger commission must match.');
+        $this->assertEqualsWithDelta($table['payments'], $ledger['totalPayment'], 0.01,
+            'Table payments and ledger payment must match.');
+        $this->assertEqualsWithDelta($table['balance'], $ledger['balance'], 0.01,
+            'Table balance and ledger balance must match. This is the 2026-12-03 bug.');
     }
 
     #[Test]
-    public function a_com_typo_still_counts_as_commission(): void
+    public function every_commission_row_is_listed_so_the_total_can_be_added_up(): void
     {
-        // The client's data has "FTW COM" (one M) on agent 1220. Matching only
-        // "COMM" booked that PHP 5,000 as money paid and made the balance -5,000.
         $fitToWork = $this->account('Fit to work');
-        $cashAdvance = $this->account('Cash advance');
 
-        $this->releasedItem($fitToWork, 5000.00);
-        $this->previousPayment(5000.00, 'JENALYN LINDA PAYMENT FR. FTW COM');
+        $this->releasedItem($fitToWork, 17965.00);
+        // Three separate releases: all must appear as their own rows.
+        $this->previousRow(25000.00, 'APPLICANT ONE - FTW', AgentPreviousPayment::KIND_COMMISSION);
+        $this->previousRow(12500.00, 'APPLICANT ONE - DEP', AgentPreviousPayment::KIND_COMMISSION);
+        $this->previousRow(9827.00, 'APPLICANT TWO - FTW', AgentPreviousPayment::KIND_COMMISSION);
 
-        $this->actingAs($this->user);
+        $data = $this->ledger();
 
-        $controller = app(\App\Http\Controllers\AgentReportController::class);
-        $method = new \ReflectionMethod($controller, 'agentLedgerData');
-        $method->setAccessible(true);
-        $data = $method->invoke($controller, $this->agent->fresh());
+        $listed = collect($data['previousCommissionRows'])->sum('amount');
+        $this->assertEqualsWithDelta(47327.00, $listed, 0.01,
+            'The previous-commission rows must add up to their own subtotal.');
 
-        $this->assertEqualsWithDelta(10000.00, $data['totalCommission'], 0.01,
-            '"COM" must be read as commission, the same as "COMM".');
-        $this->assertEqualsWithDelta(0.00, $data['totalPayment'], 0.01);
-        $this->assertEqualsWithDelta(0.00, $data['balance'], 0.01,
-            'Regression: this row used to make the balance -5,000.00.');
+        // Rendered rows (released + previous) must add up to totalCommission.
+        $releasedSum = collect($data['releasedCommission'])
+            ->sum(fn ($r) => (float) ($r['amount'] ?? 0));
+
+        $this->assertEqualsWithDelta($data['totalCommission'], $releasedSum + $listed, 0.01,
+            'Commission table rows must add up to the printed Total Commission.');
     }
 }

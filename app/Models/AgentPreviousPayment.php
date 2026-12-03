@@ -22,6 +22,12 @@ class AgentPreviousPayment extends Model
 {
     use HasFactory, HasTenant, SoftDeletes, AuditsChanges;
 
+    /** Money deducted from a commission release to settle the agent's utang. */
+    public const KIND_PAYMENT = 'payment';
+
+    /** Commission released before go-live (the credit side of the same release). */
+    public const KIND_COMMISSION = 'commission';
+
     protected $fillable = [
         'agency_id',
         'user_id',
@@ -29,6 +35,7 @@ class AgentPreviousPayment extends Model
         'applicant_id',
         'date',
         'currency',
+        'kind',
         'amount',
         'particular',
         'deleted_by',

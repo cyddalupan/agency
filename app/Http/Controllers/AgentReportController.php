@@ -57,21 +57,6 @@ class AgentReportController extends Controller
     /** Account names that route to the Cash Advance tab (moved out of Commission). */
     private const CASH_ADVANCE_ACCOUNT_NAMES = ['Cash advance', 'Agent Advances'];
 
-    /**
-     * Does a Previous Payment description say the row is commission the agent
-     * already earned before go-live?
-     *
-     * The client's own data writes "COMM" almost everywhere but contains at
-     * least one "COM" typo ("JENALYN LINDA PAYMENT FR. FTW COM", PHP 5,000 on
-     * agent 1220). Matching only "COMM" left that row counted as money paid,
-     * which pushed that agent's balance negative. Match the stem "COM" instead
-     * and require it to be a standalone word so "COMMISSION", "COMM" and "COM"
-     * all qualify without matching unrelated words.
-     */
-    private function previousPaymentIsCommission(?string $particular): bool
-    {
-        return preg_match('/\bCOM+\b|\bCOMMISSION\b/i', (string) $particular) === 1;
-    }
 
 
     /**
@@ -2591,21 +2576,25 @@ class AgentReportController extends Controller
                 ->with(['applicant'])
                 ->get();
 
+            // Previous-payment history carries BOTH halves of a pre-go-live
+            // commission (client rule, Cyd 2026-12-03): the release itself
+            // (kind='commission') and the amount deducted from it to settle the
+            // agent's utang (kind='payment'). The `kind` column decides, never
+            // the free text — guessing from substrings like "COMM" broke on a
+            // row that spelled it "COM" and on rows with no label at all.
             $previousPaymentsForTable = $previousRows->map(function (AgentPreviousPayment $p) use ($agent, $converter, &$previousCommissionTotal, &$previousCommissionRows) {
                 $php = $converter->toPhp((float) $p->amount, $p->currency);
 
-                if ($this->previousPaymentIsCommission($p->particular)) {
-                    // Earned pre-go-live: credit it as commission, not payment.
-                    // These rows must also be LISTED under Released Commission,
-                    // otherwise the table total claims 321,842.00 while the rows
-                    // beneath it only add to 17,965.00 (client, Cyd 2026-12-03).
+                if ($p->kind === 'commission') {
+                    // A release, not money paid. It must also be LISTED, or the
+                    // commission table total claims more than its rows add up to.
                     $previousCommissionTotal += $php;
 
                     $previousCommissionRows->push([
                         'date'       => $p->date,
                         'reference'  => null,
                         'applicant'  => $p->applicant?->full_name,
-                        'account'    => 'Previous Payment',
+                        'account'    => 'Previous Commission',
                         'particular' => $p->particular,
                         'amount'     => $php,
                         'currency'   => 'PHP',
@@ -2636,7 +2625,7 @@ class AgentReportController extends Controller
         $totalBackoutRepat = (float) $backoutRepat->sum('amount');
         $totalPayment      = (float) $payments->sum('amount');
 
-        // Commission already earned pre-go-live counts toward Total Commission,
+        // Commission released before go-live counts toward Total Commission,
         // matching the Agents table (buildReportRows()).
         $totalCommission += $previousCommissionTotal;
 
@@ -2779,38 +2768,35 @@ class AgentReportController extends Controller
 
         // Previous Payment (Gulf only, card 6b056b38).
         //
-        // These rows are NOT all money paid out. Most of them are commission the
-        // agent had already earned before go-live — the particular reads
-        // "<APPLICANT> PD FR. DEP COMM" / "PD FR. FTW COMM". Booking that as
-        // `paid` deducted the agent's own commission from their balance.
+        // Every previous-payment row counts as money PAID to the agent.
         //
-        // Measured 2026-12-03 on agency 7: of 1,913 live rows, 1,527
-        // (₱13,470,333.44) are commission-labelled and 386 (₱6,430,217.36) are
-        // not — those are replacement/buy-out payments
-        // ("MAE JARANGUE REPLACEMENT FOR VANESSA MALICIA", ₱50,000) and medical
-        // closings ("...TO CLOSED THE MEDICAL EXPENSES"), which really are money
-        // paid to the agent. So the two sides must be split; flipping all of
-        // them would have over-credited the agency by ₱6.4M.
+        // The client's accounting rule (Cyd, 2026-12-03): commission is released
+        // twice per applicant — once at FIT TO WORK, once at DEPLOYED — and the
+        // amount deducted from each release to settle the agent's utang is the
+        // PAYMENT. A row reading "<APPLICANT> PD FR. DEP COMM" is therefore a
+        // payment, not a commission credit: the commission itself is the release
+        // line in the Expenses module.
         //
-        // Agent 1106 (Emelyn Paggao) is the reported case: her commission tab
-        // showed ₱17,965 while ₱324,077 sat on the paid side, making the balance
-        // structurally negative (-168,413.26).
-        //
-        // Card note: the split is a heuristic on free text until a proper
-        // `kind`/`ledger_side` column exists on agent_previous_payments.
+        // An earlier change split these rows on the word COMM and credited
+        // 1,527 of them (₱13.47M) to commission instead. That contradicted the
+        // client's rule and moved agent 1106's payment from ₱349,912 to ₱45,200.
+        // Reverted — do not reintroduce the split without the client restating
+        // the rule.
         $previousPaymentsByAgent = [];
         $previousCommissionByAgent = [];
         if (ModuleAccess::gulfOnly($agencyId)) {
             $prevRows = $this->scopeQueryAgentsByBranch(AgentPreviousPayment::query())
                 ->where('agency_id', $agencyId)
                 ->whereNotNull('agent_id')
-                ->get(['agent_id', 'currency', 'amount', 'particular']);
+                ->get(['agent_id', 'currency', 'amount', 'kind']);
 
             foreach ($prevRows as $p) {
                 $key = (int) $p->agent_id;
                 $php = $converter->toPhp((float) $p->amount, (string) $p->currency);
 
-                if ($this->previousPaymentIsCommission($p->particular)) {
+                // Split on the `kind` column, never on the description text.
+                // See the note in buildReportRows().
+                if (($p->kind ?? 'payment') === 'commission') {
                     $previousCommissionByAgent[$key] = ($previousCommissionByAgent[$key] ?? 0.0) + $php;
                 } else {
                     $previousPaymentsByAgent[$key] = ($previousPaymentsByAgent[$key] ?? 0.0) + $php;
@@ -2822,8 +2808,7 @@ class AgentReportController extends Controller
             ->filter(fn (Agent $a) => $agentId === null || (int) $a->id === (int) $agentId)
             ->map(function (Agent $agent) use ($commission, $cashAdvance, $returnPayment, $backoutByAgent, $paidByAgent, $recAgg, $previousPaymentsByAgent, $previousCommissionByAgent) {
                 $key = (int) $agent->id;
-                // Commission already earned pre-go-live lives in the previous
-                // payment history, so it counts as commission, not as payment.
+                // Commission released before go-live counts as commission.
                 $comm    = (float) ($commission[$key] ?? 0)
                     + (float) ($previousCommissionByAgent[$key] ?? 0);
                 $ca      = (float) ($cashAdvance[$key] ?? 0);
