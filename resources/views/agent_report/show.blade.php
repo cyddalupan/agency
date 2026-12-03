@@ -162,6 +162,7 @@
                         </tr>
                     </thead>
                     <tbody>
+                        @php($prevCa = $previousCashAdvanceRows ?? collect())
                         @forelse($cashAdvance as $item)
                             <tr class="hover transition-colors">
                                 <td class="whitespace-nowrap">{{ \App\Support\Display::recorded($item->expenseRequest?->date, $item->created_at) }}</td>
@@ -173,13 +174,28 @@
                                 <td class="text-right font-mono align-top whitespace-nowrap">{{ $item->currency === 'USD' ? '$' : peso($item->amount) }}</td>
                             </tr>
                         @empty
+                            @if($prevCa->isEmpty())
                             <tr>
                                 <td colspan="7" class="text-center py-10 opacity-50">
                                     <span class="text-3xl block mb-1">🫙</span>
                                     No cash advance transactions.
                                 </td>
                             </tr>
+                            @endif
                         @endforelse
+                        {{-- Imported pre-go-live cash advances. Listed here so the
+                             column adds up to its own Total (Cyd 2026-12-03). --}}
+                        @foreach($prevCa as $prev)
+                            <tr class="hover transition-colors">
+                                <td class="whitespace-nowrap">{{ \App\Support\Display::recorded($prev['date'], null) }}</td>
+                                <td class="font-mono text-xs">—</td>
+                                <td>{{ $prev['applicant'] ?? '—' }}</td>
+                                <td class="opacity-40">—</td>
+                                <td>{{ $prev['account'] }}</td>
+                                <td class="max-w-[26rem] whitespace-normal break-words align-top" title="{{ $prev['particular'] }}">{{ $prev['particular'] ?? '—' }}</td>
+                                <td class="text-right font-mono align-top whitespace-nowrap">{{ peso($prev['amount']) }}</td>
+                            </tr>
+                        @endforeach
                     </tbody>
                     <tfoot class="bg-base-200/80 font-bold">
                         <tr>
