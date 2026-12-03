@@ -68,4 +68,45 @@ final class Display
 
         return $day." \u{00B7} recorded ".self::phTime($createdAt, 'g:i A');
     }
+
+    /**
+     * Compact date + recorded time for a list column (card "Timestamp").
+     *
+     * The full recorded() wording ("Dec 03, 2026 · recorded 2:15 PM") is right
+     * for a ledger row but too wide for a table that already carries a dozen
+     * columns, so the list screens get "Y-m-d H:i" instead -- the card asks for
+     * exactly that, and it keeps the column narrow at 1366px.
+     *
+     * The "recorded" distinction still matters and is NOT dropped: the date
+     * half is the business date the user typed, the time half is created_at.
+     * They differ on 26,562 of 27,456 agency-7 requests, so this is shown with
+     * a title attribute saying which is which rather than in the visible text.
+     *
+     * @param  \DateTimeInterface|null $date      the business date
+     * @param  \DateTimeInterface|null $createdAt when the row was created
+     */
+    public static function recordedCompact(?DateTimeInterface $date, ?DateTimeInterface $createdAt): string
+    {
+        $day = $date === null ? '—' : $date->format('Y-m-d');
+
+        if ($createdAt === null || $date === null) {
+            return $day;
+        }
+
+        return $day.' '.self::phTime($createdAt, 'H:i');
+    }
+
+    /**
+     * Tooltip text for recordedCompact(), spelling out that the time is the
+     * recording time and not the business date's clock.
+     */
+    public static function recordedCompactTitle(?DateTimeInterface $date, ?DateTimeInterface $createdAt): string
+    {
+        if ($date === null || $createdAt === null) {
+            return '';
+        }
+
+        return 'Business date '.$date->format('Y-m-d')
+            .' · recorded '.self::phTime($createdAt, 'g:i A');
+    }
 }

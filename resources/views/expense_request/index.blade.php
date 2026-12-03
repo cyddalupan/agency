@@ -334,7 +334,7 @@
                                                     </button>
                                                 @endif
                                             </td>
-                                            <td rowspan="{{ $request->items->count() }}">{{ $request->date?->format('Y-m-d') }}</td>
+                                            <td rowspan="{{ $request->items->count() }}" title="{{ \App\Support\Display::recordedCompactTitle($request->date, $request->created_at) }}">{{ \App\Support\Display::recordedCompact($request->date, $request->created_at) }}</td>
                                             <td rowspan="{{ $request->items->count() }}">{{ $request->user?->name ?? $request->user?->username ?? '—' }}</td>
                                         @endif
                                         <td class="col-status">
@@ -409,7 +409,7 @@
                                             </td>
                                         @endif
                                         <td class="font-mono">{{ $request->reference_no }}</td>
-                                        <td>{{ $request->date?->format('Y-m-d') }}</td>
+                                        <td title="{{ \App\Support\Display::recordedCompactTitle($request->date, $request->created_at) }}">{{ \App\Support\Display::recordedCompact($request->date, $request->created_at) }}</td>
                                         <td>{{ $request->user?->name ?? $request->user?->username ?? '—' }}</td>
                                         @php $showReview = in_array(auth()->user()->user_type, ['super_admin', 'admin', 'billing'], true); @endphp
                                         <td colspan="{{ $showReview ? 10 : 10 }}" class="opacity-50">No line items</td>

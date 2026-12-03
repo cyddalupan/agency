@@ -160,7 +160,7 @@
                                     </td>
                                 @endif
                                 <td class="font-mono font-semibold">{{ $r->code }}</td>
-                                <td>{{ $r->date->format('M d, Y') }}</td>
+                                <td title="{{ \App\Support\Display::recordedCompactTitle($r->date, $r->created_at) }}">{{ \App\Support\Display::recordedCompact($r->date, $r->created_at) }}</td>
                                 <td>{{ $r->encoder->name ?? '—' }}</td>
                                 <td>
                                     @if($r->status === 'received')
