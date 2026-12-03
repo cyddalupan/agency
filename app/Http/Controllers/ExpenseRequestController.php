@@ -484,7 +484,14 @@ class ExpenseRequestController extends Controller
         }
         $branches = $branches->orderBy('name')->get();
         $agents = $agents->orderBy('name')->get();
-        $applicants = Applicant::where('agency_id', $agencyId)->orderBy('last_name')->get(['id', 'agent_id', 'first_name', 'middle_name', 'last_name', 'suffix']);
+        // Applicant dropdown order: surname, then first name, then id. Sorting by
+        // last_name alone left every shared surname (448 of them in agency 7) in
+        // insertion order, so the dropdown read as unsorted (Toybits 2026-12-03).
+        $applicants = Applicant::where('agency_id', $agencyId)
+            ->orderBy('last_name')
+            ->orderBy('first_name')
+            ->orderBy('id')
+            ->get(['id', 'agent_id', 'first_name', 'middle_name', 'last_name', 'suffix']);
         $countries = Country::orderBy('name')->get();
 
         // Main accounts (with children) + flat selectable account list for the two-level picker.
@@ -557,7 +564,12 @@ class ExpenseRequestController extends Controller
         }
         $branches = $branches->orderBy('name')->get();
         $agents = $agents->orderBy('name')->get();
-        $applicants = Applicant::where('agency_id', $agencyId)->orderBy('last_name')->get(['id', 'agent_id', 'first_name', 'middle_name', 'last_name', 'suffix']);
+        // Same order as create(): surname, first name, id.
+        $applicants = Applicant::where('agency_id', $agencyId)
+            ->orderBy('last_name')
+            ->orderBy('first_name')
+            ->orderBy('id')
+            ->get(['id', 'agent_id', 'first_name', 'middle_name', 'last_name', 'suffix']);
         $countries = Country::orderBy('name')->get();
 
         $mains = Account::mains()->with('children')

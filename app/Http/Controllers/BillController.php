@@ -28,6 +28,8 @@ class BillController extends Controller
 
         $applicants = Applicant::where('agency_id', auth()->user()->agency_id)
             ->orderBy('last_name')
+            ->orderBy('first_name')
+            ->orderBy('id')
             ->get();
 
         return view('bills.create', compact('employers', 'applicants'));
@@ -69,6 +71,8 @@ class BillController extends Controller
 
         $applicants = Applicant::where('agency_id', auth()->user()->agency_id)
             ->orderBy('last_name')
+            ->orderBy('first_name')
+            ->orderBy('id')
             ->get();
 
         return view('bills.edit', compact('bill', 'employers', 'applicants'));
