@@ -25,18 +25,16 @@
             @else
                 <div class="alert alert-warning py-2 mb-2" data-reconcile="mismatch">
                     <div>
-                        <p class="font-semibold text-sm">Pre-go-live history does not reconcile.</p>
+                        <p class="font-semibold text-sm">
+                            {{ number_format($previousReconcile['missing']) }} opening balance(s) are missing from this ledger.
+                        </p>
                         <p class="text-xs">
+                            Starting balances recorded for this agency have no matching row in the pre-go-live history,
+                            so the balances below understate what the {{ agent_terms() }} were already owed.
+                            Opening balances: {{ number_format($previousReconcile['legacy_count']) }} rows /
+                            {{ peso($previousReconcile['legacy_total']) }}.
                             Ledger: {{ number_format($previousReconcile['ledger_count']) }} rows /
                             {{ peso($previousReconcile['ledger_total']) }}.
-                            Legacy starting balances: {{ number_format($previousReconcile['legacy_count']) }} rows /
-                            {{ peso($previousReconcile['legacy_total']) }}.
-                            @if ($previousReconcile['missing'] > 0)
-                                {{ $previousReconcile['missing'] }} row(s) exist only in starting balances.
-                            @endif
-                            @if ($previousReconcile['orphaned'] > 0)
-                                {{ $previousReconcile['orphaned'] }} row(s) exist only in this ledger.
-                            @endif
                         </p>
                     </div>
                 </div>

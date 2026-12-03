@@ -335,10 +335,21 @@ class AgentReportController extends Controller
                     'missing'       => count(array_diff_key($legacySet, $ledgerSet)),
                     'orphaned'      => count(array_diff_key($ledgerSet, $legacySet)),
                 ];
-                $previousReconcile['ok'] =
-                    $previousReconcile['missing'] === 0
-                    && $previousReconcile['orphaned'] === 0
-                    && abs($previousReconcile['legacy_total'] - $previousReconcile['ledger_total']) < 0.01;
+                // Card 6b114705: `orphaned` is NOT a fault condition and must
+                // not gate this. starting_balances is a hand-typed opening
+                // position covering 2024-05-10..2024-10-25 for 69 agents; the
+                // ledger is the full transaction history. Every ledger row the
+                // opening position never described counts as "orphaned", so
+                // including it here made the banner fire forever.
+                //
+                // `missing` IS a fault condition: a legacy opening balance with
+                // no counterpart in the live ledger means money that was
+                // recorded once and is now not on the books. That is the only
+                // thing worth waking anyone up for.
+                //
+                // Totals are deliberately not compared either: the two sides
+                // describe different periods, so unequal totals are expected.
+                $previousReconcile['ok'] = $previousReconcile['missing'] === 0;
             }
         }
 
