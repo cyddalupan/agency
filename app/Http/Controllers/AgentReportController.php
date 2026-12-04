@@ -1640,7 +1640,22 @@ class AgentReportController extends Controller
 
         $parsed = count($rows);
         $stored = 0;
-        DB::transaction(function () use ($inserts, &$stored) {
+        $removed = 0;
+        DB::transaction(function () use ($inserts, &$stored, &$removed, $agencyId) {
+            // The upload REPLACES this agency's plain payment rows instead of
+            // appending to them. Appending was the complaint (card 6b114705):
+            // read the same file twice and every row appears twice, so the Tab
+            // shows content that was never in the file. What the file holds is
+            // now what the Tab holds.
+            //
+            // Scoped to kind = payment on purpose. The file carries no Kind or
+            // Account column, so commission (1,836 rows) and cash_advance (488)
+            // rows can never be reproduced from it. Deleting them here would
+            // wipe money the upload cannot put back.
+            $removed = AgentPreviousPayment::where('agency_id', $agencyId)
+                ->where('kind', AgentPreviousPayment::KIND_PAYMENT)
+                ->forceDelete();
+
             foreach (array_chunk($inserts, 200) as $chunk) {
                 $stored += AgentPreviousPayment::insert($chunk) ? count($chunk) : 0;
             }
@@ -1657,7 +1672,11 @@ class AgentReportController extends Controller
         }
 
         return redirect()->route('agent_report.index', ['tab' => 'previous-payments'])
-            ->with('success', count($inserts) . ' previous payment row(s) added.');
+            ->with('success', sprintf(
+                'Previous payments replaced: %d old row(s) removed, %d row(s) stored from the file.',
+                $removed,
+                count($inserts)
+            ));
     }
 
     /**
