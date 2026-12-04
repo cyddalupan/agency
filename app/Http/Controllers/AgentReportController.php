@@ -2589,6 +2589,9 @@ class AgentReportController extends Controller
         $previousCommissionRows = collect();
         $previousCashAdvanceTotal = 0.0;
         $previousCashAdvanceRows = collect();
+        // Previous-payment rows are not shown on the Payment table any more, but
+        // they still settle debt, so their sum feeds the balance formula only.
+        $totalPreviousPaymentForBalance = 0.0;
         if (ModuleAccess::gulfOnly($agencyId)) {
             $previousRows = AgentPreviousPayment::query()
                 ->where('agency_id', $agencyId)
@@ -2602,7 +2605,7 @@ class AgentReportController extends Controller
             // agent's utang (kind='payment'). The `kind` column decides, never
             // the free text — guessing from substrings like "COMM" broke on a
             // row that spelled it "COM" and on rows with no label at all.
-            $previousPaymentsForTable = $previousRows->map(function (AgentPreviousPayment $p) use ($agent, $converter, &$previousCommissionTotal, &$previousCommissionRows, &$previousCashAdvanceRows, &$previousCashAdvanceTotal) {
+            $previousPaymentsForTable = $previousRows->map(function (AgentPreviousPayment $p) use ($agent, $converter, &$previousCommissionTotal, &$previousCommissionRows, &$previousCashAdvanceRows, &$previousCashAdvanceTotal, &$totalPreviousPaymentForBalance) {
                 $php = $converter->toPhp((float) $p->amount, $p->currency);
 
                 if ($p->kind === AgentPreviousPayment::KIND_CASH_ADVANCE) {
@@ -2643,19 +2646,26 @@ class AgentReportController extends Controller
                     return null;
                 }
 
-                return [
-                    'date'       => $p->date,
-                    'created_at' => $p->created_at,
-                    'account'    => 'Previous Payment',
-                    'agent'      => $agent->name,
-                    'applicant'  => $p->applicant?->full_name,
-                    'amount'     => $php,
-                    'particular' => $p->particular,
-                    'source'     => 'previous_payment',
-                ];
+                // A real payment from the imported history. Counted in the
+                // balance, deliberately not rendered on the Payment table -
+                // see the note at the concat below.
+                $totalPreviousPaymentForBalance += $php;
+
+                return null;
             })->filter()->values();
 
-            $payments = $payments->concat($previousPaymentsForTable);
+            // Card 6b114bbf (client, 2026-12-03, sample AUBREY USON): the
+            // ledger's Payment table was rendering previous-payment rows whose
+            // source account is a COMMISSION account ("Fit to Work Commission"),
+            // which are not payments at all. The Payments TAB is documented in
+            // _payments.blade.php as "Expenses & Payments module only" - it never
+            // lists previous-payment rows. The ledger table was the odd one out.
+            //
+            // So the ledger's Payment table now mirrors the tab: expense payment
+            // amounts only. The imported history is still counted in the balance
+            // (that is what keeps the ledger reconciling with the Agents table)
+            // but it is no longer displayed as if it were a payment transaction.
+            // $previousPaymentsForTable is intentionally not concatenated.
         }
 
         $payments = $payments
@@ -2663,7 +2673,17 @@ class AgentReportController extends Controller
             ->values();
 
         $totalBackoutRepat = (float) $backoutRepat->sum('amount');
-        $totalPayment      = (float) $payments->sum('amount');
+        // Two different numbers, kept apart on purpose (card 6b114bbf):
+        //   totalPayment        -> what the Payment table DISPLAYS. Footers must
+        //                          equal the rows above them, so this is the sum
+        //                          of the rendered rows only.
+        //   totalPaymentForBalance -> what the balance FORMULA consumes. It has
+        //                          to keep counting the imported previous-payment
+        //                          history, or every agent's balance would move
+        //                          by their whole pre-go-live payment history and
+        //                          stop matching the Agents table.
+        $totalPayment            = (float) $payments->sum('amount');
+        $totalPaymentForBalance  = $totalPayment + $totalPreviousPaymentForBalance;
 
         // Commission released before go-live counts toward Total Commission,
         // matching the Agents table (buildReportRows()).
@@ -2694,12 +2714,19 @@ class AgentReportController extends Controller
             'returnPayments'     => $returnPayments,
             'payments'           => $payments,
             'totalCommission'    => $totalCommission,
+            // Rows actually rendered in the Commission table (released tab
+            // transactions only). Kept separate from totalCommission, which also
+            // carries pre-go-live commission that is no longer listed there.
+            'releasedCommissionTotal' => $releasedCommission
+                ->sum(fn ($i) => $converter->toPhp($i->netAmount(), $i->currency)),
+            'previousCommissionOnlyTotal' => $previousCommissionTotal,
+            'previousPaymentOnlyTotal'    => $totalPreviousPaymentForBalance,
             'totalCashAdvance'   => $totalCashAdvance,
             'totalBackoutRepat'  => $totalBackoutRepat,
             'totalReceivables'   => $totalReceivables,
             'totalReturnPayment' => $totalReturnPayment,
             'totalPayment'       => $totalPayment,
-            'balance'            => $totalCashAdvance + $totalBackoutRepat - $totalReceivables + $totalReturnPayment - $totalPayment,
+            'balance'            => $totalCashAdvance + $totalBackoutRepat - $totalReceivables + $totalReturnPayment - $totalPaymentForBalance,
             'usdToPhp'           => $converter->usdToPhpRate(),
         ];
     }

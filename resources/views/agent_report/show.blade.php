@@ -118,36 +118,39 @@
                                 <td class="text-right font-mono align-top whitespace-nowrap">{{ money($item->netAmount(), $item->currency) }}</td>
                             </tr>
                         @empty
-                            @if(($previousCommissionRows ?? collect())->isEmpty())
                             <tr>
                                 <td colspan="7" class="text-center py-10 opacity-50">
                                     <span class="text-3xl block mb-1">🪙</span>
                                     No released commission transactions.
                                 </td>
                             </tr>
-                            @endif
                         @endforelse
 
-                        {{-- Commission earned before go-live, uploaded as Previous
-                             Payment history. It is part of Total Commission, so it
-                             must be visible as rows here or the total contradicts
-                             the list (client, Cyd 2026-12-03). --}}
-                        @foreach(($previousCommissionRows ?? collect()) as $prev)
-                            <tr class="hover transition-colors">
-                                <td class="whitespace-nowrap">{{ \App\Support\Display::recorded($prev['date'], null) }}</td>
-                                <td class="font-mono text-xs">—</td>
-                                <td>{{ $prev['applicant'] ?? '—' }}</td>
-                                <td class="opacity-40">—</td>
-                                <td>{{ $prev['account'] }}</td>
-                                <td class="max-w-[26rem] whitespace-normal break-words align-top" title="{{ $prev['particular'] }}">{{ $prev['particular'] ?? '—' }}</td>
-                                <td class="text-right font-mono align-top whitespace-nowrap">{{ peso($prev['amount']) }}</td>
-                            </tr>
-                        @endforeach
+                        {{-- Card 6b114bbf (client, 2026-12-03, sample AUBREY
+                             USON): "Commission Table - Display only the data from
+                             Commission Tab with Released status." Pre-go-live
+                             commission imported from Previous Payment history is
+                             NOT a Commission-tab transaction, so it is no longer
+                             rendered here. It is still counted in Total
+                             Commission and in the balance, because dropping it
+                             from the formula would move every agent's balance.
+                             The footer therefore states both parts rather than
+                             silently exceeding the rows above it. --}}
                     </tbody>
                     <tfoot class="bg-base-200/80 font-bold">
                         <tr>
-                            <td colspan="6" class="py-3">Total Commission</td>
-                            <td class="text-right font-mono">{{ peso($totalCommission) }}</td>
+                            <td colspan="6" class="py-3">
+                                Total Commission (rows above)
+                                @if(($previousCommissionOnlyTotal ?? 0) > 0)
+                                    <span class="block text-xs font-normal opacity-70">
+                                        plus {{ peso($previousCommissionOnlyTotal) }} pre-go-live commission from Previous Payment history,
+                                        counted in the balance but not listed here
+                                    </span>
+                                @endif
+                            </td>
+                            <td class="text-right font-mono">
+                                {{ peso($releasedCommissionTotal ?? 0) }}
+                            </td>
                         </tr>
                     </tfoot>
                 </table>
@@ -414,7 +417,15 @@
                     </tbody>
                     <tfoot class="bg-base-200/80 font-bold">
                         <tr>
-                            <td colspan="4" class="py-3">Total Paid</td>
+                            <td colspan="4" class="py-3">
+                                Total Paid (rows above)
+                                @if(($previousPaymentOnlyTotal ?? 0) > 0)
+                                    <span class="block text-xs font-normal opacity-70">
+                                        plus {{ peso($previousPaymentOnlyTotal) }} pre-go-live payment from Previous Payment history,
+                                        counted in the balance but not listed here
+                                    </span>
+                                @endif
+                            </td>
                             <td class="text-right font-mono">{{ peso($totalPayment) }}</td>
                             <td></td>
                         </tr>
