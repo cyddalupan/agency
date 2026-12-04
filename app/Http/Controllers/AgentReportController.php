@@ -2627,6 +2627,15 @@ class AgentReportController extends Controller
             // agent's utang (kind='payment'). The `kind` column decides, never
             // the free text — guessing from substrings like "COMM" broke on a
             // row that spelled it "COM" and on rows with no label at all.
+            //
+            // Card 6b114705, Josh chose option B on 2026-12-04: the Previous
+            // Payment tab now holds ONLY the payment history his CSV carries.
+            // The commission (1,836 rows) and cash advance (488 rows) rows were
+            // archived to agent_previous_payment_archive and removed, because no
+            // file he can upload contains them, and counting them here made the
+            // same money appear as both commission and payment. The two branches
+            // below are kept on purpose: if archived rows are ever restored they
+            // must fall into their own column, never into Payment.
             $previousPaymentsForTable = $previousRows->map(function (AgentPreviousPayment $p) use ($agent, $converter, &$previousCommissionTotal, &$previousCommissionRows, &$previousCashAdvanceRows, &$previousCashAdvanceTotal, &$totalPreviousPaymentForBalance) {
                 $php = $converter->toPhp((float) $p->amount, $p->currency);
 
