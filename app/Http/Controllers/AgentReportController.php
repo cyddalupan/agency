@@ -159,27 +159,30 @@ class AgentReportController extends Controller
             ->sum(fn ($item) => $converter->toPhp((float) $item->amount, $item->currency));
 
         // ---- Tab 1c: Cash Advance (agent-charged items on Cash Advance accounts) ----
-        // (Josh 2026-11-09) "All RELEASED status with CASH ADVANCE Account should
-        // also be posted on the AGENTS REPORT > CASH ADVANCE Tab."
-        // This tab used to list PENDING rows only, which contradicted the Agent
-        // Ledger: `agentLedgerData()` has always summed RELEASED cash advances
-        // into the balance, so an agent's balance counted rows this tab never
-        // showed. Released is included here; cancelled stays out.
+        // Card "GULF - Agents Report Tabs display" (Cyd 2026-12-04): "Only
+        // transactions with RELEASED status will be displayed here."
+        //
+        // This tab used to list PENDING rows too (44 items across 24 requests).
+        // Josh's 2026-11-09 note added RELEASED but left PENDING in, on the
+        // reasoning that the ledger already counted released rows. That is true
+        // of the ledger and still is - the balance in agentLedgerData() has
+        // never counted pending rows and does not change here. But the tab is
+        // what the client reads to see what has actually been advanced, and a
+        // pending request is not. Approved and for_releasing are excluded for
+        // the same reason. Cancelled stays out as before.
         $cashAdvanceItems = ExpenseRequestItem::query()
             ->where('charge', 'agent')
             ->whereNotNull('agent_id')
             ->whereHas('expenseRequest', fn ($er) => $er
                 ->where('agency_id', $agencyId)
-                ->whereIn('status', [ExpenseRequest::STATUS_PENDING, ExpenseRequest::STATUS_RELEASED]))
+                ->where('status', ExpenseRequest::STATUS_RELEASED))
             ->when($cashAdvanceAccountIds->isNotEmpty(), fn ($q) => $q->whereIn('account_id', $cashAdvanceAccountIds))
             ->when($this->ledgerBranchLocked(), fn ($q) => $q->whereHas('agent', fn ($a) => $this->branchLockedAgentCondition($a)))
             ->with(['expenseRequest.user', 'expenseRequest.branch', 'applicant', 'agent', 'account', 'country'])
             ->when($agentId, fn ($q) => $q->where('agent_id', $agentId))
-            // Pending first: those are the rows still needing action. Released
-            // cash advances follow, newest first, so the tab does not bury the
-            // open items under 700+ historical rows.
+            // Released only now, so the old "pending first" ordering has
+            // nothing left to sort - newest first throughout.
             ->join('expense_requests as ca_er', 'ca_er.id', '=', 'expense_request_items.expense_request_id')
-            ->orderByRaw("CASE WHEN ca_er.status = 'pending' THEN 0 ELSE 1 END")
             ->orderByDesc('ca_er.date')
             ->orderByDesc('expense_request_items.id')
             ->select('expense_request_items.*')
