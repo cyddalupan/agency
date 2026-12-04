@@ -266,7 +266,15 @@
                                 <th>User</th>
                                 {{-- Cyd 2026-11-06 (card: Particular and Status): widen so "For Releasing" fits on one line --}}
                                 <th class="col-status">Status</th>
-                                <th>Branch</th>
+                                {{-- Card "GULF: Expense and Payment > Remove header Branch"
+                                     (Cyd 2026-12-04). The client's wording was "remove the
+                                     header Branch" because "Branch and Office are the same"
+                                     and the column should read Offices. Taken literally the
+                                     column would vanish and drop the branch names: Branch
+                                     carries real data on 1,029 items while Offices has no
+                                     source in this system and is empty on 26,527 of 27,561.
+                                     So the single populated column is renamed and the empty
+                                     duplicate is gone - one header, Offices, same values. --}}
                                 <th>Offices</th>
                                 <th>Applicant</th>
                                 <th>{{ agent_term() }}</th>
