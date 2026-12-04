@@ -7,6 +7,7 @@ use App\Models\StatusTransition;
 use App\Services\StatusCodeService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class StatusCodeController extends Controller
@@ -64,23 +65,46 @@ class StatusCodeController extends Controller
             ->with('success', 'Status updated successfully.');
     }
 
-    public function destroy(StatusCode $statusCode): RedirectResponse
+    public function destroy(Request $request, StatusCode $statusCode): RedirectResponse
     {
-        // Safeguard: do not delete statuses referenced by transition rules or applicants.
-        $transitionCount = StatusTransition::where('from_code', $statusCode->code)
+        // Guard rail, kept deliberately narrow: a status that ANY applicant is
+        // sitting on can never be deleted. Removing it would leave those rows
+        // pointing at a code that no longer exists, and the applicant list would
+        // render a blank status with no way to find them again.
+        $applicantCount = \App\Models\Applicant::where('status_code', $statusCode->code)->count();
+
+        if ($applicantCount > 0) {
+            return redirect()->route('status-codes.index')
+                ->with('error', 'Cannot delete: ' . $applicantCount . ' applicant(s) still use this status. Move them to another status first.');
+        }
+
+        // Transition rules are NOT a reason to refuse (client decision, Josh
+        // 2026-12-04, option 3). Only 16 of 53 statuses are used by anyone, but
+        // 240 rules referenced almost every status, so nearly the whole list was
+        // undeletable because of rules that only pointed at it. Deleting a status
+        // now also removes every rule that mentions it - and it only does that
+        // behind an explicit confirmation, because the rules are not trivial to
+        // rebuild by hand.
+        $ruleCount = StatusTransition::where('from_code', $statusCode->code)
             ->orWhere('to_code', $statusCode->code)
             ->count();
 
-        $applicantCount = \App\Models\Applicant::where('status_code', $statusCode->code)->count();
-
-        if ($transitionCount > 0 || $applicantCount > 0) {
+        if ($ruleCount > 0 && ! $request->boolean('confirm_remove_rules')) {
             return redirect()->route('status-codes.index')
-                ->with('error', 'Cannot delete: status is referenced by ' . $transitionCount . ' transition rule(s) and ' . $applicantCount . ' applicant(s).');
+                ->with('error', 'This status is used by ' . $ruleCount . ' transition rule(s). Tick the confirmation to delete the status and those rules together.');
         }
 
-        $statusCode->delete();
+        DB::transaction(function () use ($statusCode, &$ruleCount) {
+            $ruleCount = StatusTransition::where('from_code', $statusCode->code)
+                ->orWhere('to_code', $statusCode->code)
+                ->delete();
+
+            $statusCode->delete();
+        });
 
         return redirect()->route('status-codes.index')
-            ->with('success', 'Status deleted successfully.');
+            ->with('success', $ruleCount > 0
+                ? 'Status deleted. ' . $ruleCount . ' transition rule(s) that mentioned it were removed too.'
+                : 'Status deleted successfully.');
     }
 }

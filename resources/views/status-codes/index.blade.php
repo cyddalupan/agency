@@ -64,12 +64,34 @@
                             <td class="text-right">
                                 <div class="flex items-center justify-end gap-2">
                                     <a href="{{ route('status-codes.edit', $statusCode) }}" class="btn btn-ghost btn-xs btn-square" title="Edit">✏️</a>
-                                    <form action="{{ route('status-codes.destroy', $statusCode) }}" method="POST"
-                                          onsubmit="return confirm('Delete status code {{ $statusCode->code }}?')">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="btn btn-ghost btn-xs btn-square text-error" title="Delete">🗑️</button>
-                                    </form>
+                                    @php
+                                        // 240 rules pointed at nearly every status, so the
+                                        // delete button looked broken: it refused almost
+                                        // always. Show how many rules and applicants a row
+                                        // has, so the confirmation is an informed choice.
+                                        $ruleCount = \App\Models\StatusTransition::where('from_code', $statusCode->code)
+                                            ->orWhere('to_code', $statusCode->code)
+                                            ->count();
+                                        $applicantCount = \App\Models\Applicant::where('status_code', $statusCode->code)->count();
+                                    @endphp
+                                    @if ($applicantCount > 0)
+                                        <span class="tooltip tooltip-left" data-tip="{{ $applicantCount }} applicant(s) use this status">
+                                            <button type="button" class="btn btn-ghost btn-xs btn-square opacity-40 cursor-not-allowed" disabled title="Cannot delete: {{ $applicantCount }} applicant(s) still use this status">🏷️</button>
+                                        </span>
+                                    @else
+                                        <form action="{{ route('status-codes.destroy', $statusCode) }}" method="POST"
+                                              data-code="{{ $statusCode->code }}"
+                                              data-label="{{ $statusCode->label }}"
+                                              data-rules="{{ $ruleCount }}"
+                                              onsubmit="var m='Delete status '+this.dataset.code+' ('+this.dataset.label+')?';if(this.dataset.rules>0){m+=' This also removes '+this.dataset.rules+' transition rule(s) that mention it.';}return confirm(m)">
+                                            @csrf
+                                            @method('DELETE')
+                                            @if ($ruleCount > 0)
+                                                <input type="hidden" name="confirm_remove_rules" value="1">
+                                            @endif
+                                            <button type="submit" class="btn btn-ghost btn-xs btn-square text-error" title="Delete{{ $ruleCount > 0 ? ' (removes ' . $ruleCount . ' rule(s))' : '' }}">🗑️</button>
+                                        </form>
+                                    @endif
                                 </div>
                             </td>
                         </tr>
