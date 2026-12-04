@@ -167,6 +167,7 @@ class ReportController extends Controller
     public function expenseReport(Applicant $applicant)
     {
         $this->authorizeAgencyAccess($applicant);
+        $this->authorizeApplicantBranchAccess($applicant);
 
         // Row split (Toybits 2026-09-07): an item is either charged to the
         // office/applicant (Statement of Account) or to the agent (Agent Expenses).
@@ -636,6 +637,26 @@ class ReportController extends Controller
     {
         if ($model->agency_id !== auth()->user()->agency_id) {
             abort(404);
+        }
+    }
+
+    /**
+     * Card "GULF: Expense Report" (Cyd 2026-12-04): the applicant page and this
+     * report must agree on who may read an applicant. ApplicantController::
+     * authorizeBranchAccess blocks a branch account from another branch's
+     * applicant, so the report applies the same rule - otherwise the URL would
+     * hand out a report the applicant page refuses to show.
+     */
+    private function authorizeApplicantBranchAccess(Applicant $applicant): void
+    {
+        $user = auth()->user();
+
+        if (! $user || ! $user->isBranchLocked()) {
+            return;
+        }
+
+        if ((int) $applicant->branch_id !== (int) $user->branch_id) {
+            abort(403, 'This applicant belongs to another branch.');
         }
     }
 

@@ -116,6 +116,12 @@ class EnsureModuleAccess
             'reports.index',
             'reports.applicants',
             'reports.applicants.export',
+            // Card "GULF: Expense Report" (Cyd 2026-12-04, option A): staff must
+            // be able to open the per-applicant Expense Report for applicants
+            // they can already see. The route itself re-applies the branch rule
+            // in ReportController::expenseReport, so a branch account still
+            // cannot pull a report for another branch's applicant.
+            'reports.expense-report',
         ], true);
     }
 }

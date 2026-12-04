@@ -46,9 +46,17 @@
                         <a href="{{ route('reports.resume', $applicant) }}" target="_blank" class="btn btn-ghost btn-sm text-white border border-white/30 hover:bg-white/20">
                             📄 Generate CV
                         </a>
-                        <a href="{{ route('reports.expense-report', $applicant) }}" target="_blank" class="btn btn-ghost btn-sm text-white border border-white/30 hover:bg-white/20">
-                            🧾 Expense Report
-                        </a>
+                        {{-- Card "GULF: Expense Report" (Cyd 2026-12-04): the button used to
+                             render for every account, including ones that then got a 403.
+                             A branch account only gets it for its own branch's applicant,
+                             matching the rule the route now enforces. --}}
+                        @php($reportBranchLocked = auth()->user() && auth()->user()->isBranchLocked()
+                             && (int) $applicant->branch_id !== (int) auth()->user()->branch_id)
+                        @unless($reportBranchLocked)
+                            <a href="{{ route('reports.expense-report', $applicant) }}" target="_blank" class="btn btn-ghost btn-sm text-white border border-white/30 hover:bg-white/20">
+                                🧾 Expense Report
+                            </a>
+                        @endunless
                     </div>
                 </div>
             </div>
