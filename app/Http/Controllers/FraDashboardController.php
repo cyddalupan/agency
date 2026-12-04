@@ -168,12 +168,37 @@ class FraDashboardController extends Controller
             'applicant_ids.*' => 'exists:applicants,id',
         ]);
 
-        $count = $this->applicants($user)->whereIn('id', $request->applicant_ids)
+        // The reset is intended, but it used to happen with no trail at all:
+        // a query-builder update bypasses model events, so the Status tab
+        // showed the applicant back on Pending with no entry explaining why.
+        // Every reset now writes the same status_changed row the Status tab
+        // writes, so the history matches the stored value.
+        $targets = $this->applicants($user)->whereIn('id', $request->applicant_ids)
             ->whereIn('status_code', [4, 5, 6])
-            ->update(['status_code' => 0]);
+            ->get(['id', 'first_name', 'last_name', 'status_code', 'job_id']);
+
+        $count = 0;
+        DB::transaction(function () use ($targets, &$count) {
+            foreach ($targets as $target) {
+                $from = (int) $target->status_code;
+                $updated = Applicant::withoutGlobalScopes()
+                    ->whereKey($target->id)
+                    ->where('status_code', $from)
+                    ->update(['status_code' => 0]);
+
+                if ($updated) {
+                    $count++;
+                    \App\Services\SensitiveActionLogger::log(
+                        'status_changed',
+                        subject: Applicant::withoutGlobalScopes()->find($target->id),
+                        description: auth()->user()->name." changed applicant {$target->first_name} {$target->last_name} status from {$from} to 0 (removed from FRA Selected).",
+                    );
+                }
+            }
+        });
 
         // Bulk update bypasses model events; resync affected job orders.
-        foreach ($this->applicants($user)->whereIn('id', $request->applicant_ids)->pluck('job_id') as $jobId) {
+        foreach ($targets->pluck('job_id')->filter()->unique() as $jobId) {
             JobSlotService::syncJobPosition($jobId);
         }
 

@@ -1364,6 +1364,15 @@ class ApplicantController extends Controller
         $oldStatusCode = $applicant->status_code;
         $previousJobId = $applicant->job_id;
 
+        // A partial save must never move the status. status_code is nullable in
+        // this validation so forms that do not carry the field stay valid, but
+        // an empty value used to pass validation and then overwrite the stored
+        // status (card 6b114a52). Drop it unless a real, present value was sent;
+        // changing the status stays the Status tab's job.
+        if (! $request->filled('status_code')) {
+            unset($validated['status_code']);
+        }
+
         $applicant->update($validated);
 
         $this->syncPassport($request, $applicant);
