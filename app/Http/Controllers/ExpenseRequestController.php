@@ -1246,6 +1246,14 @@ class ExpenseRequestController extends Controller
         $accounts = Account::where('agency_id', $agencyId)->get();
         $accountByKey = [];      // norm(key) => account id (scoped: 'main child' + bare names)
         $accountKeySource = [];  // norm(key) => display label
+        // (Cyd 2026-12-06) Second index that ignores spaces and punctuation.
+        // Gulf's sheet writes "PROMETRIC AND DATAFLOW"; the account here is
+        // "Prometric and Data flow". Same account, one missing space, and 54
+        // rows were rejected for nothing. A compact key is only used when it
+        // is unambiguous, so a fuzzy hit can never pick a different account.
+        $accountByCompact = [];   // compact(key) => account id
+        $accountCompactAmbiguous = [];
+        $compactKey = fn ($v) => mb_strtolower(preg_replace('/[^a-z0-9]+/i', '', (string) $v));
         $labelFor = function (Account $a) use ($accounts) {
             if ($a->isMain()) {
                 return $a->name;
@@ -1261,6 +1269,14 @@ class ExpenseRequestController extends Controller
                         $accountByKey[$key] = $account->id;
                         $accountKeySource[$key] = $account->name;
                     }
+                    $ck = $compactKey($account->name);
+                    if ($ck !== '') {
+                        if (isset($accountByCompact[$ck]) && $accountByCompact[$ck] !== $account->id) {
+                            $accountCompactAmbiguous[$ck] = true;
+                        } else {
+                            $accountByCompact[$ck] = $account->id;
+                        }
+                    }
                 }
                 continue;
             }
@@ -1272,6 +1288,19 @@ class ExpenseRequestController extends Controller
                 }
                 $accountByKey[$key] = $account->id;
                 $accountKeySource[$key] = $label;
+            }
+
+            // Compact index for children too (bare name and "Main -> Child").
+            foreach ([$labelFor($account), $account->name] as $label) {
+                $ckLabel = $compactKey($label);
+                if ($ckLabel === '') {
+                    continue;
+                }
+                if (isset($accountByCompact[$ckLabel]) && $accountByCompact[$ckLabel] !== $account->id) {
+                    $accountCompactAmbiguous[$ckLabel] = true;
+                } else {
+                    $accountByCompact[$ckLabel] = $account->id;
+                }
             }
         }
         // Preload for charge_type gating (child accounts carry their own charge_type).
@@ -1294,6 +1323,7 @@ class ExpenseRequestController extends Controller
         }
 
         $errors = [];
+        $warnings = [];
         $validatedRows = [];
         $lockedBranchId = $this->branchLocked($user) ? (int) $user->branch_id : null;
         $lastBranchRaw = '';
@@ -1303,6 +1333,7 @@ class ExpenseRequestController extends Controller
             $line = $row['line'];
             $d = $row['data'];
             $rowErrors = [];
+            $rowWarnings = [];
 
             // ---- Date (blank = today) ----
             $date = now()->toDateString();
@@ -1327,10 +1358,10 @@ class ExpenseRequestController extends Controller
             }
 
             // ---- Request Status (optional; blank = Pending) ----
-            $status = $this->resolveBulkStatus($d['status'] ?? '', $rowErrors);
+            $status = $this->resolveBulkStatus($d['status'] ?? '', $rowErrors, $rowWarnings);
 
             // ---- User / encoder (optional; blank or unknown = importing user) ----
-            $encoderId = $this->resolveBulkUser($d['user'] ?? '', (int) $agencyId);
+            $encoderId = $this->resolveBulkUser($d['user'] ?? '', (int) $agencyId, $rowWarnings);
 
             // ---- Branch (by name; optional) ----
             // Excel merged cells export the branch only on the first row of the
@@ -1431,8 +1462,28 @@ class ExpenseRequestController extends Controller
                         $accountId = $account->id;
                     }
                 } else {
-                    $available = collect(array_keys($accountKeySource))->take(6)->map(fn ($k) => $accountKeySource[$k])->implode(', ');
-                    $rowErrors[] = "Account '{$accountRaw}' not found.".($available !== '' ? " Available: {$available}..." : '');
+                    // Exact spelling missed. Try ignoring spaces/punctuation before
+                    // rejecting: 'PROMETRIC AND DATAFLOW' is the same account as
+                    // 'Prometric and Data flow'. Never guesses when two accounts collide.
+                    $ck = $compactKey($accountRaw);
+                    $fuzzyId = ($ck !== '' && ! isset($accountCompactAmbiguous[$ck]))
+                        ? ($accountByCompact[$ck] ?? null)
+                        : null;
+
+                    if ($fuzzyId !== null) {
+                        $account = $accountById[$fuzzyId];
+                        $chargeType = $account->charge_type ?? 'office';
+                    
+                        if ($chargeType !== $group) {
+                            $rowErrors[] = "Account '{$accountRaw}' matched '{$account->name}', but that is a {$chargeType} account and this row needs a {$group} account. Change Charge, or pick a {$group} account.";
+                        } else {
+                            $accountId = $account->id;
+                            $rowWarnings[] = "Account '{$accountRaw}' was matched to '{$account->name}' (slightly different spelling).";
+                        }
+                    } else {
+                        $available = collect(array_keys($accountKeySource))->take(6)->map(fn ($k) => $accountKeySource[$k])->implode(', ');
+                        $rowErrors[] = "Account '{$accountRaw}' not found.".($available !== '' ? " Available: {$available}..." : '');
+                    }
                 }
             }
 
@@ -1487,6 +1538,10 @@ class ExpenseRequestController extends Controller
                 continue;
             }
 
+            if (! empty($rowWarnings)) {
+                $warnings[] = ['line' => $line, 'messages' => $rowWarnings];
+            }
+
             $validatedRows[] = [
                 'date'         => $date,
                 'status'       => $status,
@@ -1509,7 +1564,11 @@ class ExpenseRequestController extends Controller
             return back()->withErrors(['csv_file' => 'Too many rows: the file has more than 2,000 expense request rows. Split it into smaller files.']);
         }
 
-        if (! empty($errors)) {
+        // (Cyd 2026-12-06) A file used to be all-or-nothing: ONE bad row
+        // rejected the other 275. Rhea's 276-row sheet sat unimported for
+        // months because 10 rows said "Decline". Now the good rows import and
+        // the bad ones are reported back by line number.
+        if (empty($validatedRows)) {
             return back()->with('bulk_errors', $errors)->withInput();
         }
 
@@ -1707,8 +1766,25 @@ class ExpenseRequestController extends Controller
         if ($inheritedBranchRows > 0) {
             $message .= " {$inheritedBranchRows} row(s) had a blank Office cell and inherited the branch from the row above.";
         }
+        if (! empty($errors)) {
+            $message .= ' '.count($errors).' row(s) could NOT be imported - see the list below.';
+        }
 
-        return redirect()->route('expense_request.index')->with('success', $message);
+        $redirect = redirect()->route('expense_request.bulk')
+            ->with('success', $message);
+
+        // Rejected rows: shown with their line number and a fixable reason.
+        if (! empty($errors)) {
+            $redirect->with('bulk_errors', $errors);
+        }
+
+        // Accepted rows whose value was translated (e.g. "Decline" -> Cancelled):
+        // reported so the mapping is never silent.
+        if (! empty($warnings)) {
+            $redirect->with('bulk_warnings', $warnings);
+        }
+
+        return $redirect;
     }
 
     /**
@@ -1856,7 +1932,7 @@ class ExpenseRequestController extends Controller
      * Map the template's Request Status column onto an expense request status.
      * Blank means Pending, the default for a freshly imported row.
      */
-    private function resolveBulkStatus($raw, array &$rowErrors): string
+    private function resolveBulkStatus($raw, array &$rowErrors, array &$rowWarnings = []): string
     {
         $raw = trim((string) $raw);
         if ($raw === '') {
@@ -1880,7 +1956,43 @@ class ExpenseRequestController extends Controller
             return $map[$key];
         }
 
-        $rowErrors[] = "Request Status '{$raw}' not found. Use Pending, Approved, For Releasing, Released or Cancelled (or leave blank for Pending).";
+        // Legacy sheet wordings that mean one of the five real statuses.
+        // Gulf's expense sheet (Rhea's export, 2026-12-06) writes "Decline"
+        // for a request the office refused to pay. That is a Cancelled
+        // request here - the money was never released. Without this the word
+        // failed validation, and because one bad row used to abort the whole
+        // file, ten "Decline" rows blocked all 276 of her rows.
+        $legacy = [
+            'decline'  => ExpenseRequest::STATUS_CANCELLED,
+            'declined' => ExpenseRequest::STATUS_CANCELLED,
+            'reject'   => ExpenseRequest::STATUS_CANCELLED,
+            'rejected' => ExpenseRequest::STATUS_CANCELLED,
+            'void'     => ExpenseRequest::STATUS_CANCELLED,
+            'voided'   => ExpenseRequest::STATUS_CANCELLED,
+        ];
+
+        if (isset($legacy[$key])) {
+            // Not an error: imported as Cancelled, and the mapping is shown to
+            // the user as a warning so nothing changes silently.
+            $rowWarnings[] = "Request Status '{$raw}' was imported as Cancelled (closest status - the request was not paid).";
+
+            return $legacy[$key];
+        }
+
+        // Unknown word: offer the nearest real status instead of a bare
+        // rejection, so the user knows exactly what to type.
+        $closest = '';
+        $best = PHP_INT_MAX;
+        foreach (['Pending', 'Approved', 'For Releasing', 'Released', 'Cancelled'] as $candidate) {
+            $distance = levenshtein($key, mb_strtolower(preg_replace('/[^a-z0-9]+/i', '', $candidate)));
+            if ($distance < $best) {
+                $best = $distance;
+                $closest = $candidate;
+            }
+        }
+
+        $rowErrors[] = "Request Status '{$raw}' is not recognised. Use Pending, Approved, For Releasing, Released or Cancelled (or leave blank for Pending)."
+            .($best <= 4 ? " Did you mean '{$closest}'?" : '');
 
         return ExpenseRequest::STATUS_PENDING;
     }
@@ -1890,7 +2002,7 @@ class ExpenseRequestController extends Controller
      * Blank / unmatched values fall back to the importing user so a migrated
      * sheet with legacy usernames still imports.
      */
-    private function resolveBulkUser($raw, int $agencyId): ?int
+    private function resolveBulkUser($raw, int $agencyId, array &$rowWarnings = []): ?int
     {
         $raw = trim((string) $raw);
         if ($raw === '') {
@@ -1911,10 +2023,20 @@ class ExpenseRequestController extends Controller
         foreach ($this->bulkUserCache as $user) {
             if ($norm($user->email) === $needle
                 || $norm($user->name) === $needle
-                || $norm(trim($user->name.' '.$user->surname)) === $needle) {
+                || $norm(trim($user->name.' '.$user->surname)) === $needle
+                || (string) $user->surname === $needle) {
                 return $user->id;
             }
         }
+
+        // (Cyd 2026-12-06) This used to fall back silently, so a typo in the
+        // User column filed the row under whoever pressed Upload — the row
+        // looked imported but sat on the wrong person's account. The fallback
+        // stays (legacy sheets must still import) but it is now reported by
+        // line number, so the wrong owner can be spotted and corrected.
+        $who = auth()->user()?->name ?? 'the uploading account';
+        $rowWarnings[] = "Encoder '{$raw}' does not match any user, so this row was filed under {$who} (the uploader). "
+            .'If that is wrong, check the User column spelling and re-file it.';
 
         return auth()->id();
     }

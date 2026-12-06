@@ -31,20 +31,56 @@
         </div>
     @endif
 
-    @if (session('bulk_errors'))
-        <div role="alert" class="alert alert-error mb-6 shadow-sm items-start">
-            <span>⚠️</span>
+    @if (session('bulk_warnings'))
+        <div role="alert" class="alert alert-warning mb-6 shadow-sm items-start">
+            <span>ℹ️</span>
             <div class="w-full">
                 <strong class="block mb-2">
-                    No rows were imported — {{ count(session('bulk_errors')) }} row(s) need fixing.
-                    Fix them in your file, then upload again.
+                    Imported, but {{ count(session('bulk_warnings')) }} row(s) had a value we translated.
+                    Nothing to fix — this is just so you know what was stored.
                 </strong>
                 <div class="overflow-x-auto">
                     <table class="table table-sm table-zebra w-full text-sm">
                         <thead>
                             <tr>
-                                <th>CSV Line</th>
-                                <th>Problems</th>
+                                <th class="w-32">CSV Line</th>
+                                <th>What we did</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach(session('bulk_warnings') as $rowWarning)
+                                <tr>
+                                    <td class="font-mono align-top">Line {{ $rowWarning['line'] }}</td>
+                                    <td>
+                                        <ul class="list-disc pl-4 space-y-0.5">
+                                            @foreach($rowWarning['messages'] as $msg)
+                                                <li>{{ $msg }}</li>
+                                            @endforeach
+                                        </ul>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    @if (session('bulk_errors'))
+        <div role="alert" class="alert alert-error mb-6 shadow-sm items-start">
+            <span>⚠️</span>
+            <div class="w-full">
+                <strong class="block mb-2">
+                    {{ count(session('bulk_errors')) }} row(s) could not be imported.
+                    Everything else in your file went in. Fix these lines in your file and upload JUST those rows again.
+                </strong>
+                <div class="overflow-x-auto">
+                    <table class="table table-sm table-zebra w-full text-sm">
+                        <thead>
+                            <tr>
+                                <th class="w-32">CSV Line</th>
+                                <th>What is wrong &amp; how to fix it</th>
                             </tr>
                         </thead>
                         <tbody>
