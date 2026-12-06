@@ -260,12 +260,17 @@
             <tr><th>Total Receivable (AR)</th><td class="num">{{ peso($totalReceivables) }}</td></tr>
             <tr><th>Total Return Payment</th><td class="num">{{ peso($totalReturnPayment) }}</td></tr>
             <tr><th>Total Payment</th><td class="num">{{ peso($totalPayment) }}</td></tr>
+            @if(($previousPaymentOnlyTotal ?? 0) > 0)
+                <tr><th>Total Payment (Previous Payment history)</th><td class="num">{{ peso($previousPaymentOnlyTotal) }}</td></tr>
+            @endif
             <tr><th>Total Balance / Net Payable</th><td class="num {{ $balance < 0 ? 'neg' : 'pos' }}">{{ peso($balance) }}</td></tr>
         </tbody>
     </table>
 
     <div class="note">
-        Balance / Net Payable = Total Cash Advance + Total Backout and Repat − Total Receivable (AR) + Total Return Payment − Total Payment ·
+        Balance / Net Payable = Total Cash Advance + Total Backout and Repat − Total Receivable (AR) + Total Return Payment − Total Payment
+        @if(($previousPaymentOnlyTotal ?? 0) > 0)− Total Payment (Previous Payment history)@endif ·
+        Previous Payment history is money already paid to the agent before go-live; it has no rows in the Expenses and Payment module ·
         Released Commission transactions only (Return rows are displayed on the Return Payment table and excluded from the Total Commission) ·
         Generated @phtime($printedAt, 'M d, Y H:i') · {{ $agent->name }}
     </div>

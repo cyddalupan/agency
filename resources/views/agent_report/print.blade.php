@@ -36,6 +36,7 @@
                 <th>Total Receivable (AR)</th>
                 <th>Total Return Payment</th>
                 <th>Total Payments</th>
+                <th>Total Payments<br>(Previous Payment history)</th>
                 <th>{{ agent_term() }}'s Balance</th>
             </tr>
         </thead>
@@ -50,6 +51,7 @@
                     <td>{{ peso($row['receivable']) }}</td>
                     <td>{{ peso($row['return_payment']) }}</td>
                     <td>{{ peso($row['payments']) }}</td>
+                    <td>{{ peso($row['prev_payments'] ?? 0) }}</td>
                     <td class="{{ $row['balance'] >= 0 ? 'pos' : 'neg' }}">{{ peso($row['balance']) }}</td>
                 </tr>
             @endforeach
@@ -63,13 +65,15 @@
                 <td>{{ peso($totals['receivable']) }}</td>
                 <td>{{ peso($totals['return_payment']) }}</td>
                 <td>{{ peso($totals['payments']) }}</td>
+                <td>{{ peso($totals['prev_payments'] ?? 0) }}</td>
                 <td class="{{ $totals['balance'] >= 0 ? 'pos' : 'neg' }}">{{ peso($totals['balance']) }}</td>
             </tr>
         </tfoot>
     </table>
 
     <div class="note">
-        Agent's Balance = Total Cash Advance + Total Backout and Repat − Total Receivable (AR) + Total Return Payment − Total Payments.
+        Agent's Balance = Total Cash Advance + Total Backout and Repat − Total Receivable (AR) + Total Return Payment − Total Payments − Total Payments (Previous Payment history).<br>
+Previous Payment history is money already paid to the {{ strtolower(agent_term()) }} before go-live. It is listed separately because it has no rows in the Expenses and Payment module.
     </div>
 
     <script>window.print();</script>

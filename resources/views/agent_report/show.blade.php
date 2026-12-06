@@ -63,12 +63,36 @@
                     <p class="text-xs uppercase tracking-wide opacity-60 font-semibold">Total Payment</p>
                     <p class="text-lg font-extrabold text-info mt-1">{{ peso($totalPayment) }}</p>
                 </div>
+                {{-- (Cyd 2026-12-06, Alejandra Torres) This money was already in
+                     the balance formula but had no box, so the four visible
+                     totals did not add up to the balance and the client read
+                     that as a wrong computation. ₱87,750 sat in a footnote
+                     further down the page. Shown as its own card, and only
+                     when non-zero, so it can be checked against the figure
+                     that is actually subtracted. --}}
+                @if(($previousPaymentOnlyTotal ?? 0) > 0)
+                    <div class="rounded-xl bg-base-200/60 p-3 ring-1 ring-base-300">
+                        <p class="text-xs uppercase tracking-wide opacity-60 font-semibold">
+                            Total Payment <span class="normal-case opacity-80">(Previous Payment history)</span>
+                        </p>
+                        <p class="text-lg font-extrabold text-info mt-1">{{ peso($previousPaymentOnlyTotal) }}</p>
+                        <p class="text-[11px] leading-snug opacity-60 mt-1">
+                            Imported before go-live. Counted in the balance, not listed in the Payment table.
+                        </p>
+                    </div>
+                @endif
                 <div class="rounded-xl bg-base-200 p-3">
                     <p class="text-xs uppercase tracking-wide opacity-60 font-semibold">Total Balance / Net Payable</p>
                     <p class="text-lg font-extrabold mt-1 {{ $balance < 0 ? 'text-error' : 'text-success' }}">{{ peso($balance) }}</p>
                 </div>
             </div>
-            <p class="text-xs opacity-50 mt-3">Balance / Net Payable = Cash Advance + Backout &amp; Repat − Total Receivables + Total Return Payment − Total Payment · USD converted at {{ number_format($usdToPhp, 2) }} PHP/USD</p>
+            <p class="text-xs opacity-50 mt-3">
+                Balance / Net Payable = Cash Advance + Backout &amp; Repat − Total Receivables + Total Return Payment − Total Payment
+                @if(($previousPaymentOnlyTotal ?? 0) > 0)
+                    − Total Payment (Previous Payment history)
+                @endif
+                · USD converted at {{ number_format($usdToPhp, 2) }} PHP/USD
+            </p>
         </div>
     </div>
 

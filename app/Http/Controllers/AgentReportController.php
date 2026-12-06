@@ -2416,6 +2416,7 @@ class AgentReportController extends Controller
                 // array 500'd the whole route (card 6b02fb4e).
                 'return_payment' => $rows->sum('return_payment'),
                 'payments'       => $rows->sum('payments'),
+                'prev_payments'  => $rows->sum('prev_payments'),
                 'balance'        => $rows->sum('balance'),
             ],
             'printedAt' => now(),
@@ -2441,7 +2442,12 @@ class AgentReportController extends Controller
             // and in the print view; the CSV skipped it, so a downloaded
             // ledger's columns did not line up with either.
             'Total Return Payment',
-            'Total Payments', "Agent's Balance",
+            'Total Payments',
+            // (Cyd 2026-12-06) Same split as the print sheet: the balance
+            // column subtracts this too, so a downloaded ledger that hides it
+            // cannot be added up. Must ship together with the print change.
+            'Total Payments (Previous Payment history)',
+            "Agent's Balance",
         ]);
         foreach ($rows as $row) {
             fputcsv($csv, [
@@ -2453,6 +2459,7 @@ class AgentReportController extends Controller
                 number_format($row['receivable'], 2),
                 number_format($row['return_payment'], 2),
                 number_format($row['payments'], 2),
+                number_format($row['prev_payments'], 2),
                 number_format($row['balance'], 2),
             ]);
         }
@@ -2936,7 +2943,14 @@ class AgentReportController extends Controller
                     'backout_repat'  => $backout,
                     'receivable'     => $recv,
                     'return_payment' => $ret,
-                    'payments'       => $paid,
+                    // (Cyd 2026-12-06, Alejandra Torres) Previous Payment
+                    // history is money paid, but it has no rows anywhere on a
+                    // printed sheet, so folding it into `payments` made the
+                    // column impossible to add up against the module. Split so
+                    // the printed ledger shows the figure it actually
+                    // subtracts. Balance is unchanged: same $paid either way.
+                    'payments'       => $paid - (float) ($previousPaymentsByAgent[$key] ?? 0),
+                    'prev_payments'  => (float) ($previousPaymentsByAgent[$key] ?? 0),
                     'balance'        => $ca + $backout - $recv + $ret - $paid,
                 ];
             })
