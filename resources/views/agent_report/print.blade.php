@@ -72,7 +72,7 @@
     </table>
 
     <div class="note">
-        Agent's Balance = Total Cash Advance + Total Backout and Repat − Total Receivable (AR) + Total Return Payment − Total Payments − Total Payments (Previous Payment history).<br>
+        Agent's Balance = Total Commission + Total Cash Advance + Total Backout and Repat − Total Payments − Total Payments (Previous Payment history) − Total Receivable (AR) − Total Return Payment.<br>
 Previous Payment history is money already paid to the {{ strtolower(agent_term()) }} before go-live. It is listed separately because it has no rows in the Expenses and Payment module.
     </div>
 

@@ -2802,7 +2802,13 @@ class AgentReportController extends Controller
             'totalReceivables'   => $totalReceivables,
             'totalReturnPayment' => $totalReturnPayment,
             'totalPayment'       => $totalPayment,
-            'balance'            => $totalCashAdvance + $totalBackoutRepat - $totalReceivables + $totalReturnPayment - $totalPaymentForBalance,
+            // FINAL FORMULA (Cyd, 2026-12-09):
+            //   Commission + Cash Advance + Backout & Repat
+            //   - Payment - Previous Payment - Receivables - Return = Balance
+            // Commission is a credit toward the agent's utang, so it is ADDED;
+            // Return payment is money going back to the agency, so it is
+            // SUBTRACTED (it was + before this change).
+            'balance'            => $totalCommission + $totalCashAdvance + $totalBackoutRepat - $totalPaymentForBalance - $totalReceivables - $totalReturnPayment,
             'usdToPhp'           => $converter->usdToPhpRate(),
         ];
     }
@@ -2989,7 +2995,10 @@ class AgentReportController extends Controller
                     // subtracts. Balance is unchanged: same $paid either way.
                     'payments'       => $paid - (float) ($previousPaymentsByAgent[$key] ?? 0),
                     'prev_payments'  => (float) ($previousPaymentsByAgent[$key] ?? 0),
-                    'balance'        => $ca + $backout - $recv + $ret - $paid,
+                    // FINAL FORMULA (Cyd, 2026-12-09). Commission is a credit
+                    // toward the utang, Return Payment is subtracted. See
+                    // agentLedgerData() for the full statement.
+                    'balance'        => $comm + $ca + $backout - $paid - $recv - $ret,
                 ];
             })
             ->sortBy('agent')
