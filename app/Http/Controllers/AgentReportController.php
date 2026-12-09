@@ -159,6 +159,35 @@ class AgentReportController extends Controller
         $releasedCommissionTotal = $releasedCommissionItems
             ->sum(fn ($item) => $converter->toPhp((float) $item->amount, $item->currency));
 
+        // Mirrored rows for the Commission TAB (Josh 2026-12-09).
+        //
+        // The tab above lists PENDING requests only. The Payments tab lists
+        // every expense line carrying a payment amount, whatever the status -
+        // including RELEASED and FOR_RELEASING lines on commission accounts.
+        // Those never appear on the Commission tab, so Josh sees a payment on
+        // one tab and no matching row on the other.
+        //
+        // "Lahat ng mga displayed transaction d2 sa Payment table, idisplay dn
+        // dun s commission table." These are ADDED to the Commission tab, below
+        // the pending rows, tagged Payment. DISPLAY ONLY (option A, Cyd
+        // 2026-12-09): not in the tab total, not in any balance - the same
+        // amount is already counted as a payment.
+        $commissionPaymentsForTab = collect();
+        if ($receivableAccountIds->isNotEmpty()) {
+            $commissionPaymentsForTab = ExpenseRequestItem::query()
+                ->where('payment', '>', 0)
+                ->whereNotNull('agent_id')
+                ->whereIn('account_id', $receivableAccountIds)
+                ->whereHas('expenseRequest', fn ($er) => $er->where('agency_id', $agencyId))
+                ->when($this->ledgerBranchLocked(), fn ($q) => $q->whereHas('agent', fn ($a) => $this->branchLockedAgentCondition($a)))
+                ->with(['expenseRequest.user', 'expenseRequest.branch', 'applicant', 'agent', 'account', 'country'])
+                ->when($agentId, fn ($q) => $q->where('agent_id', $agentId))
+                ->orderByDesc('id')
+                ->get()
+                ->reject(fn ($i) => $i->expenseRequest?->status === ExpenseRequest::STATUS_PENDING)
+                ->values();
+        }
+
         // ---- Tab 1c: Cash Advance (agent-charged items on Cash Advance accounts) ----
         // Card "GULF - Agents Report Tabs display" (Cyd 2026-12-04): "Only
         // transactions with RELEASED status will be displayed here."
@@ -440,6 +469,7 @@ class AgentReportController extends Controller
             'commissionItems',
             'releasedCommissionItems',
             'releasedCommissionTotal',
+            'commissionPaymentsForTab',
             'cashAdvanceItems',
             'receivableItems',
             'returnPaymentItems',
