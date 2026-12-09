@@ -87,12 +87,12 @@
                 </div>
             </div>
             <p class="text-xs opacity-50 mt-3">
-                Balance / Net Payable = Cash Advance + Backout &amp; Repat + Total Return Payment
+                Balance / Net Payable = Cash Advance + Backout &amp; Repat
+                − Total Receivables − Total Return Payment
                 − Total Payment
                 @if(($previousPaymentOnlyTotal ?? 0) > 0)
                     − Total Payment (Previous Payment history)
                 @endif
-                − Total Receivables
                 · Total Commission is display only · USD converted at {{ number_format($usdToPhp, 2) }} PHP/USD
             </p>
         </div>

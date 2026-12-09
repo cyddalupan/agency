@@ -2802,19 +2802,33 @@ class AgentReportController extends Controller
             'totalReceivables'   => $totalReceivables,
             'totalReturnPayment' => $totalReturnPayment,
             'totalPayment'       => $totalPayment,
-            // FINAL FORMULA (Cyd 2026-12-09, corrected by Josh 2026-12-09):
-            //   Cash Advance + Backout & Repat + Return Payment
-            //   - Payment - Previous Payment - Receivables = Balance
+            // THE CLIENT'S FINAL FORMULA (Josh, 2026-12-09 7:13 PM), verbatim:
+            //   Total Balance = CA + BO - Receivable - Return - Payment - Previous Payment
             //
-            // Total Commission is DISPLAY ONLY. It is not a credit toward the
-            // balance: the commission was already received by the agent, so
-            // adding it here credited the same money twice and every agent's
-            // balance jumped by their whole commission history. Do not add it
-            // back without the client restating this explicitly.
+            //   Balance = Cash Advance + Backout & Repat
+            //             - Receivables - Return Payment
+            //             - Payment - Previous Payment
             //
-            // Return Payment is added (+), as it was before: it is money the
-            // agency returns to the agent and it works against the utang.
-            'balance'            => $totalCashAdvance + $totalBackoutRepat + $totalReturnPayment - $totalPaymentForBalance - $totalReceivables,
+            // Return Payment is SUBTRACTED here. It has been added (+) since
+            // 2026-11-04 because this codebase read "Return" literally, as
+            // money handed back to the agent. The client's own vocabulary
+            // means something else, which is why every attempt to reason from
+            // the account names produced the wrong sign.
+            //
+            // Josh, 2026-12-09: "Malilito si Bitoy talaga sir, kasi ung term
+            // nya hindi yan ang tama. Basta sundin lang nya ung computation.
+            // Iba kasi ung meaning ni Bitoy. Literal talaga."
+            //
+            // Do NOT flip this sign back based on the word "Return" or on the
+            // particular text of the Return rows ("RETURN TO AGENT", "over
+            // deduction", "reimbursement"). Those descriptions describe money
+            // moving to the agent; the client still subtracts the account.
+            // The formula above is the specification.
+            //
+            // Total Commission is DISPLAY ONLY and is never part of balance.
+            'balance'            => $totalCashAdvance + $totalBackoutRepat
+                                     - $totalReceivables - $totalReturnPayment
+                                     - $totalPaymentForBalance,
             'usdToPhp'           => $converter->usdToPhpRate(),
         ];
     }
@@ -3001,10 +3015,11 @@ class AgentReportController extends Controller
                     // subtracts. Balance is unchanged: same $paid either way.
                     'payments'       => $paid - (float) ($previousPaymentsByAgent[$key] ?? 0),
                     'prev_payments'  => (float) ($previousPaymentsByAgent[$key] ?? 0),
-                    // FINAL FORMULA (Cyd 2026-12-09, corrected by Josh
-                    // 2026-12-09): Commission is display only and NOT part of
-                    // the balance. See agentLedgerData() for the full note.
-                    'balance'        => $ca + $backout + $ret - $paid - $recv,
+                    // CLIENT FINAL FORMULA (Josh 2026-12-09 7:13 PM):
+                    // CA + BO - Receivable - Return - Payment - Previous Payment.
+                    // Return is SUBTRACTED, not added. Commission is display
+                    // only. See agentLedgerData() for the full explanation.
+                    'balance'        => $ca + $backout - $recv - $ret - $paid,
                 ];
             })
             ->sortBy('agent')

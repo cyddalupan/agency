@@ -268,8 +268,8 @@
     </table>
 
     <div class="note">
-        Balance / Net Payable = Total Cash Advance + Total Backout and Repat + Total Return Payment − Total Payment
-        @if(($previousPaymentOnlyTotal ?? 0) > 0)− Total Payment (Previous Payment history)@endif − Total Receivable (AR) ·
+        Balance / Net Payable = Total Cash Advance + Total Backout and Repat − Total Receivable (AR) − Total Return Payment − Total Payment
+        @if(($previousPaymentOnlyTotal ?? 0) > 0)− Total Payment (Previous Payment history)@endif ·
         Total Commission is display only and is not part of the balance ·
         Previous Payment history is money already paid to the agent before go-live; it has no rows in the Expenses and Payment module ·
         Released Commission transactions only (Return rows are displayed on the Return Payment table and excluded from the Total Commission) ·
