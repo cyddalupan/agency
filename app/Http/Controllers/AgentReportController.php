@@ -2802,13 +2802,19 @@ class AgentReportController extends Controller
             'totalReceivables'   => $totalReceivables,
             'totalReturnPayment' => $totalReturnPayment,
             'totalPayment'       => $totalPayment,
-            // FINAL FORMULA (Cyd, 2026-12-09):
-            //   Commission + Cash Advance + Backout & Repat
-            //   - Payment - Previous Payment - Receivables - Return = Balance
-            // Commission is a credit toward the agent's utang, so it is ADDED;
-            // Return payment is money going back to the agency, so it is
-            // SUBTRACTED (it was + before this change).
-            'balance'            => $totalCommission + $totalCashAdvance + $totalBackoutRepat - $totalPaymentForBalance - $totalReceivables - $totalReturnPayment,
+            // FINAL FORMULA (Cyd 2026-12-09, corrected by Josh 2026-12-09):
+            //   Cash Advance + Backout & Repat + Return Payment
+            //   - Payment - Previous Payment - Receivables = Balance
+            //
+            // Total Commission is DISPLAY ONLY. It is not a credit toward the
+            // balance: the commission was already received by the agent, so
+            // adding it here credited the same money twice and every agent's
+            // balance jumped by their whole commission history. Do not add it
+            // back without the client restating this explicitly.
+            //
+            // Return Payment is added (+), as it was before: it is money the
+            // agency returns to the agent and it works against the utang.
+            'balance'            => $totalCashAdvance + $totalBackoutRepat + $totalReturnPayment - $totalPaymentForBalance - $totalReceivables,
             'usdToPhp'           => $converter->usdToPhpRate(),
         ];
     }
@@ -2995,10 +3001,10 @@ class AgentReportController extends Controller
                     // subtracts. Balance is unchanged: same $paid either way.
                     'payments'       => $paid - (float) ($previousPaymentsByAgent[$key] ?? 0),
                     'prev_payments'  => (float) ($previousPaymentsByAgent[$key] ?? 0),
-                    // FINAL FORMULA (Cyd, 2026-12-09). Commission is a credit
-                    // toward the utang, Return Payment is subtracted. See
-                    // agentLedgerData() for the full statement.
-                    'balance'        => $comm + $ca + $backout - $paid - $recv - $ret,
+                    // FINAL FORMULA (Cyd 2026-12-09, corrected by Josh
+                    // 2026-12-09): Commission is display only and NOT part of
+                    // the balance. See agentLedgerData() for the full note.
+                    'balance'        => $ca + $backout + $ret - $paid - $recv,
                 ];
             })
             ->sortBy('agent')
