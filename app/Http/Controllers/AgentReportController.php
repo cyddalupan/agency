@@ -6,6 +6,7 @@ use App\Models\Account;
 use App\Models\Agent;
 use App\Models\AgentDeduction;
 use App\Models\AgentPreviousPayment;
+use App\Models\AgentPreviousPaymentArchive;
 use App\Models\Applicant;
 use App\Models\ExpenseRequest;
 use App\Models\ExpenseRequestStatusHistory;
@@ -287,6 +288,40 @@ class AgentReportController extends Controller
                 ->sum(fn ($p) => $converter->toPhp((float) $p->amount, $p->currency));
         }
 
+        // ---- Archived pre-go-live commission + cash advance ----
+        // Card 6b114705, option B: the tab above holds only the uploaded
+        // payment history, so it adds up against the client's CSV. That move
+        // took the pre-go-live commission releases (1,836) and cash advances
+        // (488) out of the balance formula — they were NOT deleted, they were
+        // copied to agent_previous_payment_archive.
+        //
+        // The client asked to keep the current tab AND still read this data,
+        // so it is shown here, read-only and clearly labelled. It is
+        // deliberately NOT added to $previousPaymentsTotal and NOT part of any
+        // balance: restoring it to the formula is option A and is a separate
+        // decision.
+        $previousPaymentArchive = collect();
+        $previousPaymentArchiveTotal = 0.0;
+        $previousPaymentArchiveKinds = ['commission' => 0.0, 'cash_advance' => 0.0];
+        if (ModuleAccess::gulfOnly($agencyId)) {
+            $previousPaymentArchive = AgentPreviousPaymentArchive::query()
+                ->where('agency_id', $agencyId)
+                ->with(['agent', 'applicant'])
+                ->when($agentId, fn ($q) => $q->where('agent_id', $agentId))
+                ->when($this->ledgerBranchLocked(), fn ($q) => $q->whereHas('agent', fn ($a) => $this->branchLockedAgentCondition($a)))
+                ->orderByDesc('date')
+                ->orderByDesc('id')
+                ->get();
+
+            $previousPaymentArchiveTotal = $previousPaymentArchive
+                ->sum(fn ($p) => $converter->toPhp((float) $p->amount, $p->currency));
+
+            foreach ($previousPaymentArchive as $p) {
+                $kind = in_array($p->kind, ['commission', 'cash_advance'], true) ? $p->kind : 'cash_advance';
+                $previousPaymentArchiveKinds[$kind] += $converter->toPhp((float) $p->amount, $p->currency);
+            }
+        }
+
         // ---- Tab 4: Starting Balance (new table) ----
         // #1 legacy marker: Gulf's pre-go-live history now lives in
         // `agent_previous_payments` (migrated 2026-11-29, 69 rows, reconciles
@@ -412,6 +447,9 @@ class AgentReportController extends Controller
             'payments',
             'previousPayments',
             'previousPaymentsTotal',
+            'previousPaymentArchive',
+            'previousPaymentArchiveTotal',
+            'previousPaymentArchiveKinds',
             'deductions',
             'startingBalances',
             'previousReconcile',

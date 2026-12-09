@@ -85,6 +85,82 @@
     </div>
 </div>
 
+{{-- Archived pre-go-live commission + cash advance (Cyd 2026-12-09).
+     Option B limited the table above to the uploaded payment history, which is
+     why its total now matches the client's CSV. The rows moved out are not
+     gone: they are kept in agent_previous_payment_archive and shown here,
+     read-only, so the client keeps the data without it changing the balance.
+     Collapsed by default so nobody mistakes this for money in the ledger. --}}
+@if(($previousPaymentArchive ?? collect())->count())
+<div class="card bg-base-100 shadow-md mt-4 border border-base-300">
+    <div class="card-body">
+        <div class="collapse collapse-arrow bg-base-200/40">
+            <input type="checkbox" />
+            <div class="collapse-title font-bold flex flex-wrap items-center gap-2">
+                <span>🗄️ Archived: Pre-go-live Commission &amp; Cash Advance</span>
+                <span class="badge badge-sm badge-ghost">{{ $previousPaymentArchive->count() }}</span>
+                <span class="text-sm font-semibold opacity-80">Total: {{ peso((float) $previousPaymentArchiveTotal) }}</span>
+            </div>
+            <div class="collapse-content">
+                <p class="text-xs opacity-70 mb-3">
+                    These rows were moved out of the Previous Payment table so that table matches the uploaded
+                    payment history exactly. <strong>They are NOT counted in Total Payment or Balance</strong> —
+                    they are here so the data is not lost. Rows cannot be edited or deleted from this view.
+                </p>
+                <div class="flex flex-wrap gap-2 mb-3 text-xs">
+                    <span class="badge badge-outline">Commission: {{ peso((float) ($previousPaymentArchiveKinds['commission'] ?? 0)) }}</span>
+                    <span class="badge badge-outline">Cash Advance: {{ peso((float) ($previousPaymentArchiveKinds['cash_advance'] ?? 0)) }}</span>
+                    <span class="badge badge-outline">{{ $previousPaymentArchive->count() }} rows</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr class="bg-base-200/70">
+                                <th>Date</th>
+                                <th>Applicant</th>
+                                <th>{{ agent_term() }}</th>
+                                <th>Type</th>
+                                <th>Particular / Description</th>
+                                <th class="text-right">Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($previousPaymentArchive as $p)
+                                <tr>
+                                    <td class="whitespace-nowrap">{{ \App\Support\Display::recorded($p->date, $p->created_at) }}</td>
+                                    <td>
+                                        @if($p->applicant)
+                                            {{ $p->applicant->last_name }}, {{ $p->applicant->first_name }}
+                                        @else —
+                                        @endif
+                                    </td>
+                                    <td>{{ $p->agent->name ?? '—' }}</td>
+                                    <td>
+                                        @if($p->kind === 'commission')
+                                            <span class="badge badge-sm badge-primary badge-outline">Commission</span>
+                                        @else
+                                            <span class="badge badge-sm badge-warning badge-outline">Cash Advance</span>
+                                        @endif
+                                    </td>
+                                    <td class="max-w-[26rem] whitespace-normal break-words align-top" title="{{ $p->particular }}">{{ $p->particular ?? '—' }}</td>
+                                    <td class="text-right font-mono align-top whitespace-nowrap">{{ money($p->amount, $p->currency) }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                        <tfoot class="bg-base-200/70 font-bold">
+                            <tr>
+                                <td colspan="5">Total (not in balance)</td>
+                                <td class="text-right">{{ peso((float) $previousPaymentArchiveTotal) }}</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@endif
+
 @if($canDeleteTransactions ?? false)
 <dialog id="txDeleteModal" class="modal">
     <div class="modal-box">
