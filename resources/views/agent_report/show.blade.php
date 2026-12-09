@@ -162,11 +162,44 @@
                              from the formula would move every agent's balance.
                              The footer therefore states both parts rather than
                              silently exceeding the rows above it. --}}
+
+                        {{-- Payments recorded on a commission-account line
+                             (Josh 2026-12-09): "Lahat ng mga displayed
+                             transaction d2 sa Payment table, idisplay dn dun s
+                             commission table." Shown here so the same money is
+                             visible on both tables. DISPLAY ONLY (Cyd approved
+                             option A) - these are NOT in the footer total and
+                             NOT in any balance; they are already subtracted on
+                             the Payment table. The row is marked "Payment" so
+                             nobody reads it as a new release. --}}
+                        @foreach(($mirroredCommissionPayments ?? collect()) as $mp)
+                            <tr class="bg-base-200/30">
+                                <td class="whitespace-nowrap">{{ \App\Support\Display::recorded($mp['date'] ?? null, $mp['created_at'] ?? null) }}</td>
+                                <td class="font-mono text-xs">{{ $mp['reference_no'] ?? '—' }}</td>
+                                <td>{{ $mp['applicant'] ?? '—' }}</td>
+                                <td><span class="badge badge-xs badge-warning badge-outline">Payment</span></td>
+                                <td>{{ $mp['account'] ?? '—' }}</td>
+                                <td class="max-w-[26rem] whitespace-normal break-words align-top" title="{{ $mp['particular'] }}">
+                                    {{ $mp['particular'] ?? '—' }}
+                                    <span class="block text-[11px] opacity-60">Partial payment on this voucher · also listed in the Payment table</span>
+                                </td>
+                                <td class="text-right font-mono align-top whitespace-nowrap">
+                                    {{ peso($mp['amount']) }}
+                                    <span class="block text-[11px] font-normal opacity-60">not in total</span>
+                                </td>
+                            </tr>
+                        @endforeach
                     </tbody>
                     <tfoot class="bg-base-200/80 font-bold">
                         <tr>
                             <td colspan="6" class="py-3">
-                                Total Commission (rows above)
+                                Total Commission (released rows only)
+                                @if(($mirroredCommissionPayments ?? collect())->count())
+                                    <span class="block text-xs font-normal opacity-70">
+                                        {{ $mirroredCommissionPayments->count() }} partial payment row(s) are shown above but excluded from this total —
+                                        they are already counted in the Payment table.
+                                    </span>
+                                @endif
                                 @if(($previousCommissionOnlyTotal ?? 0) > 0)
                                     <span class="block text-xs font-normal opacity-70">
                                         plus {{ peso($previousCommissionOnlyTotal) }} pre-go-live commission from Previous Payment history,

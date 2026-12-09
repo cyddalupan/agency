@@ -2632,6 +2632,10 @@ class AgentReportController extends Controller
                 'date'       => $i->expenseRequest?->date,
                 'created_at' => $i->created_at,
                 'account'    => $i->account?->name ?? '—',
+                // Carried so the Commission table can mirror this row when the
+                // payment sat on a commission account (see below).
+                'commission_account_id' => $i->account_id,
+                'reference_no' => $i->expenseRequest?->reference_no,
                 'agent'      => $agent->name,
                 'applicant'  => $i->applicant?->full_name,
                 'amount'     => $converter->toPhp((float) $i->payment, $i->currency),
@@ -2779,6 +2783,39 @@ class AgentReportController extends Controller
             ->get();
         $totalReceivables = (float) $receivables->sum('amount');
 
+        // Mirrored Payment rows for the Commission table (Josh 2026-12-09).
+        //
+        // "Lahat ng mga displayed transaction d2 sa Payment table, idisplay dn
+        // dun s commission table." -- Josh, 2026-12-09. A payment recorded on a
+        // commission-account line (Fit to work / Deployed / Full) shows up in
+        // the Payment table but NOT in the Commission table, so someone
+        // reconciling an agent sees money on one screen and nothing on the
+        // other.
+        //
+        // DISPLAY ONLY (Cyd approved option A, 2026-12-09): these rows are
+        // listed on the Commission table and are NOT added to
+        // $releasedCommissionTotal, not to $totalCommission, and not to any
+        // balance. The same amount is already in the Payment table and already
+        // subtracted from the balance there; counting it again here would
+        // double-count it. Only payments sitting on a commission account are
+        // mirrored, because those are the ones the client goes looking for on
+        // this table.
+        $commissionAccountIdsForMirror = Account::where('agency_id', $agencyId)
+            ->whereIn('name', self::RECEIVABLE_ACCOUNT_NAMES)
+            ->pluck('id')
+            ->all();
+
+        $mirroredCommissionPayments = collect();
+        foreach ($payments as $p) {
+            if (($p['source'] ?? null) !== 'expense_payment') {
+                continue;
+            }
+            if (! in_array($p['commission_account_id'] ?? null, $commissionAccountIdsForMirror, true)) {
+                continue;
+            }
+            $mirroredCommissionPayments->push($p);
+        }
+
         return [
             'agent'              => $agent->load('branch'),
             'releasedCommission' => $releasedCommission,
@@ -2796,6 +2833,7 @@ class AgentReportController extends Controller
             'releasedCommissionTotal' => $releasedCommission
                 ->sum(fn ($i) => $converter->toPhp($i->netAmount(), $i->currency)),
             'previousCommissionOnlyTotal' => $previousCommissionTotal,
+            'mirroredCommissionPayments'  => $mirroredCommissionPayments,
             'previousPaymentOnlyTotal'    => $totalPreviousPaymentForBalance,
             'totalCashAdvance'   => $totalCashAdvance,
             'totalBackoutRepat'  => $totalBackoutRepat,
