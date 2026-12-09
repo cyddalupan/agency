@@ -133,16 +133,36 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @forelse($releasedCommission as $item)
-                            <tr class="hover transition-colors">
-                                <td class="whitespace-nowrap">{{ \App\Support\Display::recorded($item->expenseRequest?->date, $item->created_at) }}</td>
-                                <td class="font-mono text-xs">{{ $item->expenseRequest?->reference_no ?? '—' }}</td>
-                                <td>{{ $item->applicant?->full_name ?? '—' }}</td>
-                                <td class="opacity-40">—</td>
-                                <td>{{ $item->account?->name ?? '—' }}</td>
-                                <td class="max-w-[26rem] whitespace-normal break-words align-top" title="{{ $item->particular }}">{{ $item->particular ?? '—' }}</td>
-                                <td class="text-right font-mono align-top whitespace-nowrap">{{ money($item->netAmount(), $item->currency) }}</td>
-                            </tr>
+                        @forelse(($commissionRowsSorted ?? collect()) as $cRow)
+                            @if($cRow['kind'] === 'released')
+                                @php $item = $cRow['item']; @endphp
+                                <tr class="hover transition-colors">
+                                    <td class="whitespace-nowrap">{{ \App\Support\Display::recorded($item->expenseRequest?->date, $item->created_at) }}</td>
+                                    <td class="font-mono text-xs">{{ $item->expenseRequest?->reference_no ?? '—' }}</td>
+                                    <td>{{ $item->applicant?->full_name ?? '—' }}</td>
+                                    <td class="opacity-40">—</td>
+                                    <td>{{ $item->account?->name ?? '—' }}</td>
+                                    <td class="max-w-[26rem] whitespace-normal break-words align-top" title="{{ $item->particular }}">{{ $item->particular ?? '—' }}</td>
+                                    <td class="text-right font-mono align-top whitespace-nowrap">{{ money($item->netAmount(), $item->currency) }}</td>
+                                </tr>
+                            @else
+                                @php $mp = $cRow['item']; @endphp
+                                <tr class="bg-base-200/30">
+                                    <td class="whitespace-nowrap">{{ \App\Support\Display::recorded($mp['date'] ?? null, $mp['created_at'] ?? null) }}</td>
+                                    <td class="font-mono text-xs">{{ $mp['reference_no'] ?? '—' }}</td>
+                                    <td>{{ $mp['applicant'] ?? '—' }}</td>
+                                    <td><span class="badge badge-xs badge-warning badge-outline">Payment</span></td>
+                                    <td>{{ $mp['account'] ?? '—' }}</td>
+                                    <td class="max-w-[26rem] whitespace-normal break-words align-top" title="{{ $mp['particular'] }}">
+                                        {{ $mp['particular'] ?? '—' }}
+                                        <span class="block text-[11px] opacity-60">Partial payment on this voucher · also listed in the Payment table</span>
+                                    </td>
+                                    <td class="text-right font-mono align-top whitespace-nowrap">
+                                        {{ peso($mp['amount']) }}
+                                        <span class="block text-[11px] font-normal opacity-60">not in total</span>
+                                    </td>
+                                </tr>
+                            @endif
                         @empty
                             <tr>
                                 <td colspan="7" class="text-center py-10 opacity-50">
@@ -163,32 +183,6 @@
                              The footer therefore states both parts rather than
                              silently exceeding the rows above it. --}}
 
-                        {{-- Payments recorded on a commission-account line
-                             (Josh 2026-12-09): "Lahat ng mga displayed
-                             transaction d2 sa Payment table, idisplay dn dun s
-                             commission table." Shown here so the same money is
-                             visible on both tables. DISPLAY ONLY (Cyd approved
-                             option A) - these are NOT in the footer total and
-                             NOT in any balance; they are already subtracted on
-                             the Payment table. The row is marked "Payment" so
-                             nobody reads it as a new release. --}}
-                        @foreach(($mirroredCommissionPayments ?? collect()) as $mp)
-                            <tr class="bg-base-200/30">
-                                <td class="whitespace-nowrap">{{ \App\Support\Display::recorded($mp['date'] ?? null, $mp['created_at'] ?? null) }}</td>
-                                <td class="font-mono text-xs">{{ $mp['reference_no'] ?? '—' }}</td>
-                                <td>{{ $mp['applicant'] ?? '—' }}</td>
-                                <td><span class="badge badge-xs badge-warning badge-outline">Payment</span></td>
-                                <td>{{ $mp['account'] ?? '—' }}</td>
-                                <td class="max-w-[26rem] whitespace-normal break-words align-top" title="{{ $mp['particular'] }}">
-                                    {{ $mp['particular'] ?? '—' }}
-                                    <span class="block text-[11px] opacity-60">Partial payment on this voucher · also listed in the Payment table</span>
-                                </td>
-                                <td class="text-right font-mono align-top whitespace-nowrap">
-                                    {{ peso($mp['amount']) }}
-                                    <span class="block text-[11px] font-normal opacity-60">not in total</span>
-                                </td>
-                            </tr>
-                        @endforeach
                     </tbody>
                     <tfoot class="bg-base-200/80 font-bold">
                         <tr>

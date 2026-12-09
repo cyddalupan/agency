@@ -133,7 +133,10 @@ class AgentReportController extends Controller
             ->when($excludedAccountIds->isNotEmpty(), fn ($q) => $q->whereNotIn('account_id', $excludedAccountIds))
             ->with(['expenseRequest.user', 'expenseRequest.branch', 'applicant', 'agent', 'account', 'country'])
             ->when($agentId, fn ($q) => $q->where('agent_id', $agentId))
-            ->orderByDesc('created_at')
+            ->join('expense_requests as cc_er', 'cc_er.id', '=', 'expense_request_items.expense_request_id')
+            ->orderByDesc('cc_er.date')
+            ->orderByDesc('expense_request_items.id')
+            ->select('expense_request_items.*')
             ->get();
 
         // ---- Tab 1b: Released commission expenses (Cyd 2026-11-01) ----
@@ -153,7 +156,10 @@ class AgentReportController extends Controller
             ->when($this->ledgerBranchLocked(), fn ($q) => $q->whereHas('agent', fn ($a) => $this->branchLockedAgentCondition($a)))
             ->with(['expenseRequest.user', 'expenseRequest.branch', 'applicant', 'agent', 'account', 'country'])
             ->when($agentId, fn ($q) => $q->where('agent_id', $agentId))
-            ->orderByDesc('created_at')
+            ->join('expense_requests as rc_er', 'rc_er.id', '=', 'expense_request_items.expense_request_id')
+            ->orderByDesc('rc_er.date')
+            ->orderByDesc('expense_request_items.id')
+            ->select('expense_request_items.*')
             ->get();
 
         $releasedCommissionTotal = $releasedCommissionItems
@@ -182,7 +188,10 @@ class AgentReportController extends Controller
                 ->when($this->ledgerBranchLocked(), fn ($q) => $q->whereHas('agent', fn ($a) => $this->branchLockedAgentCondition($a)))
                 ->with(['expenseRequest.user', 'expenseRequest.branch', 'applicant', 'agent', 'account', 'country'])
                 ->when($agentId, fn ($q) => $q->where('agent_id', $agentId))
-                ->orderByDesc('id')
+                ->join('expense_requests as cp_er', 'cp_er.id', '=', 'expense_request_items.expense_request_id')
+                ->orderByDesc('cp_er.date')
+                ->orderByDesc('expense_request_items.id')
+                ->select('expense_request_items.*')
                 ->get()
                 ->reject(fn ($i) => $i->expenseRequest?->status === ExpenseRequest::STATUS_PENDING)
                 ->values();
@@ -264,7 +273,10 @@ class AgentReportController extends Controller
             ->when($this->ledgerBranchLocked(), fn ($q) => $q->whereHas('agent', fn ($a) => $this->branchLockedAgentCondition($a)))
             ->with(['expenseRequest.user', 'expenseRequest.branch', 'applicant', 'agent', 'account'])
             ->when($agentId, fn ($q) => $q->where('agent_id', $agentId))
-            ->orderByDesc('id')
+            ->join('expense_requests as rp_er', 'rp_er.id', '=', 'expense_request_items.expense_request_id')
+            ->orderByDesc('rp_er.date')
+            ->orderByDesc('expense_request_items.id')
+            ->select('expense_request_items.*')
             ->get();
 
         $returnPaymentTotal = $returnPaymentItems
@@ -294,7 +306,10 @@ class AgentReportController extends Controller
             ->with(['expenseRequest.user', 'expenseRequest.branch', 'applicant', 'agent', 'account'])
             ->when($agentId, fn ($q) => $q->where('agent_id', $agentId))
             ->when($this->ledgerBranchLocked(), fn ($q) => $q->whereHas('agent', fn ($a) => $this->branchLockedAgentCondition($a)))
-            ->orderByDesc('id')
+            ->join('expense_requests as pay_er', 'pay_er.id', '=', 'expense_request_items.expense_request_id')
+            ->orderByDesc('pay_er.date')
+            ->orderByDesc('expense_request_items.id')
+            ->select('expense_request_items.*')
             ->get();
 
         // ---- Tab 2b: Previous Payment (Gulf only, card 6b056b38) ----
@@ -2602,7 +2617,10 @@ class AgentReportController extends Controller
                 ->where('agency_id', $agencyId)
                 ->where('status', ExpenseRequest::STATUS_RELEASED))
             ->with(['expenseRequest', 'applicant', 'account'])
-            ->orderByDesc('id')
+            ->join('expense_requests as lg_er', 'lg_er.id', '=', 'expense_request_items.expense_request_id')
+            ->orderByDesc('lg_er.date')
+            ->orderByDesc('expense_request_items.id')
+            ->select('expense_request_items.*')
             ->get();
 
         $releasedCommission = $items->whereIn('account_id', $commissionAccountIds)
@@ -2644,7 +2662,10 @@ class AgentReportController extends Controller
             ->where('payment', '>', 0)
             ->whereHas('expenseRequest', fn ($er) => $er->where('agency_id', $agencyId))
             ->with(['expenseRequest', 'applicant', 'account'])
-            ->orderByDesc('id')
+            ->join('expense_requests as ep_er', 'ep_er.id', '=', 'expense_request_items.expense_request_id')
+            ->orderByDesc('ep_er.date')
+            ->orderByDesc('expense_request_items.id')
+            ->select('expense_request_items.*')
             ->get();
 
         $payments = $paidEntries
@@ -2846,7 +2867,34 @@ class AgentReportController extends Controller
             $mirroredCommissionPayments->push($p);
         }
 
+        // Josh 2026-12-09: "psama nlng dn sir ung date ng mga data s mga
+        // tables nkaayos. Ngaun kc meron nauna ung nov sa oct trans."
+        // The commission table renders released rows first and the mirrored
+        // PAYMENT rows after them, so a mirrored row carrying an older voucher
+        // date appeared BELOW newer releases - and when the mirror sat on a
+        // 2017/2018 voucher it pushed the whole list out of order. Merge both
+        // into one sequence sorted by voucher date, newest first, and let the
+        // view render from it. Amounts and totals are untouched.
+        $commissionRowsSorted = $releasedCommission
+            ->map(fn ($i) => [
+                'kind'      => 'released',
+                'date'      => optional($i->expenseRequest)->date,
+                'created_at'=> $i->created_at,
+                'item'      => $i,
+            ])
+            ->concat($mirroredCommissionPayments->map(fn ($p) => [
+                'kind'      => 'mirror',
+                'date'      => $p['date'] ?? null,
+                'created_at'=> $p['created_at'] ?? null,
+                'item'      => $p,
+            ]))
+            ->sortByDesc(fn ($r) => optional($r['date'])->timestamp
+                ?? optional($r['created_at'])->timestamp
+                ?? 0)
+            ->values();
+
         return [
+            'commissionRowsSorted' => $commissionRowsSorted,
             'agent'              => $agent->load('branch'),
             'releasedCommission' => $releasedCommission,
             'previousCommissionRows'  => $previousCommissionRows,
