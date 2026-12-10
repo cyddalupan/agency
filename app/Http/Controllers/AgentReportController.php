@@ -300,9 +300,12 @@ class AgentReportController extends Controller
         // transactions in the Expenses & Payments module. Receivable-module rows
         // used to be listed here, so batch-uploaded receivables showed up as
         // payments (Cyd 2026-10-23).
+        // Released only (Josh 2026-12-10) - cancelled/pending/for-releasing
+        // payment rows were listed here too.
         $payments = ExpenseRequestItem::query()
             ->where('payment', '>', 0)
-            ->whereHas('expenseRequest', fn ($er) => $er->where('agency_id', $agencyId))
+            ->whereHas('expenseRequest', fn ($er) => $er->where('agency_id', $agencyId)
+                ->where('status', ExpenseRequest::STATUS_RELEASED))
             ->with(['expenseRequest.user', 'expenseRequest.branch', 'applicant', 'agent', 'account'])
             ->when($agentId, fn ($q) => $q->where('agent_id', $agentId))
             ->when($this->ledgerBranchLocked(), fn ($q) => $q->whereHas('agent', fn ($a) => $this->branchLockedAgentCondition($a)))
@@ -2657,10 +2660,16 @@ class AgentReportController extends Controller
         //     (amount − payment) plus manual/bulk Paid entries.
         //  2. the Payment amount recorded on Expense & Payment lines.
         // No double count: an approval row already nets out the payment.
+        // Josh 2026-12-10: "Lahat ng mga nkadisplay s ledger is mga released n
+        // status. Meron p rn kc nkkpasok n cancelled." He was right - this
+        // query had no status filter, so cancelled/pending/for-releasing
+        // payment amounts were subtracted from the balance (10 rows, 76,660
+        // across 9 agents). Released only, matching every other ledger table.
         $expensePayments = ExpenseRequestItem::query()
             ->where('agent_id', $agent->id)
             ->where('payment', '>', 0)
-            ->whereHas('expenseRequest', fn ($er) => $er->where('agency_id', $agencyId))
+            ->whereHas('expenseRequest', fn ($er) => $er->where('agency_id', $agencyId)
+                ->where('status', ExpenseRequest::STATUS_RELEASED))
             ->with(['expenseRequest', 'applicant', 'account'])
             ->join('expense_requests as ep_er', 'ep_er.id', '=', 'expense_request_items.expense_request_id')
             ->orderByDesc('ep_er.date')
