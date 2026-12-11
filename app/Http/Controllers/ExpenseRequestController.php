@@ -284,6 +284,38 @@ class ExpenseRequestController extends Controller
     }
 
     /**
+     * (Toybits 2026-12-11) Refuse an agent-charged line that would be saved
+     * without an agent.
+     *
+     * The agent is what routes a line to the ledger and to the Agents Report
+     * (Commission / Cash Advance / Payments). A null agent_id drops the row
+     * out of all three while the Expenses module still counts it, which is
+     * exactly the mismatch the client reported. The applicant's own agent is
+     * acceptable -- the ledger groups by the item's agent, and the applicant
+     * determines it on the form anyway.
+     */
+    private function assertLineHasAgent(string $group, array $line, int $index): void
+    {
+        if ($group !== 'agent' || ! empty($line['agent_id'])) {
+            return;
+        }
+
+        $applicantId = (int) ($line['applicant_id'] ?? 0);
+        if ($applicantId > 0) {
+            $applicantAgent = Applicant::where('agency_id', auth()->user()->agency_id)
+                ->whereKey($applicantId)
+                ->value('agent_id');
+            if (! empty($applicantAgent)) {
+                return;
+            }
+        }
+
+        throw \Illuminate\Validation\ValidationException::withMessages([
+            'lines.*.agent_id' => 'An agent-charged line needs an agent. Pick the agent, or an applicant that has one, then save again.',
+        ]);
+    }
+
+    /**
      * Save-time duplicate check (Toybits 2026-08-16): a line is a duplicate
      * when an existing item in the same agency shares the same amount AND the
      * same applicant (null applicant matches null applicant).
@@ -788,6 +820,14 @@ class ExpenseRequestController extends Controller
                     $account = $resolved['account'];
                     $main = $resolved['main'];
 
+                    // (Toybits 2026-12-11) An agent-charged line with no agent is
+                    // invisible everywhere that matters: the ledger and the whole
+                    // Agents Report read items through agent_id, so the amount is
+                    // counted as a released expense but never reaches any agent.
+                    // 2,590 released rows had drifted in that way (P23.9M). Either
+                    // the agent is named, or the row's applicant supplies it.
+                    $this->assertLineHasAgent($group, $line, $index);
+
                     if (! empty($line['agent_id'])) {
                         $agentQuery = Agent::where('agency_id', $agencyId);
                         if ($branchId) {
@@ -1068,6 +1108,14 @@ class ExpenseRequestController extends Controller
                     $resolved = $this->resolveLineAccount($line, $group, $agencyId, $index);
                     $account = $resolved['account'];
                     $main = $resolved['main'];
+
+                    // (Toybits 2026-12-11) An agent-charged line with no agent is
+                    // invisible everywhere that matters: the ledger and the whole
+                    // Agents Report read items through agent_id, so the amount is
+                    // counted as a released expense but never reaches any agent.
+                    // 2,590 released rows had drifted in that way (P23.9M). Either
+                    // the agent is named, or the row's applicant supplies it.
+                    $this->assertLineHasAgent($group, $line, $index);
 
                     // Branch-scoped agent: agent must belong to selected branch + this agency.
                     if (! empty($line['agent_id'])) {
