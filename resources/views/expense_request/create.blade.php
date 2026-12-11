@@ -24,6 +24,9 @@
         @csrf
         @if($isEdit ?? false)
             @method('PUT')
+            {{-- (Toybits 2026-12-11) Populated by the REMOVE button; see the
+                 lost-line guard in ExpenseRequestController::update(). --}}
+            <div id="removedLineIds" class="hidden"></div>
         @endif
 
         <div class="card-body">
@@ -337,7 +340,20 @@
         if (e.target.classList.contains('remove-line')) {
             const box = linesBox;
             if (box.querySelectorAll('.expense-line').length <= 1) return; // keep at least one
-            e.target.closest('.expense-line').remove();
+            // (Toybits 2026-12-11, card "NO LINE ITEMS") Record the removal so
+            // the server can tell a deliberate delete from a line that fell out
+            // of the payload. Without this the save is refused as a lost line.
+            const line = e.target.closest('.expense-line');
+            const idInput = line.querySelector('input[name$="[id]"]');
+            const removedBox = document.getElementById('removedLineIds');
+            if (idInput && idInput.value && removedBox) {
+                const hidden = document.createElement('input');
+                hidden.type = 'hidden';
+                hidden.name = 'removed_line_ids[]';
+                hidden.value = idInput.value;
+                removedBox.appendChild(hidden);
+            }
+            line.remove();
             reindex(box);
             calcTotals();
         }

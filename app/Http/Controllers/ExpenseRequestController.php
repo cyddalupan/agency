@@ -756,6 +756,23 @@ class ExpenseRequestController extends Controller
 
                 $keptIds = [];
 
+                // (Toybits 2026-12-11, card "NO LINE ITEMS") Lines the user
+                // explicitly removed with the REMOVE button. Everything else
+                // missing from `lines` is treated as removed too, because the
+                // page posts the complete set on every save -- so an older
+                // line silently dropping out of the payload is indistinguishable
+                // from a user deleting it, and it was deleted without a word.
+                // That is how a valid request ends up rendering "No line items"
+                // with no error shown (reproduced 2026-12-11 on request 28798:
+                // saving a partially posted form removed two lines and still
+                // reported success). The floor below makes emptying a request
+                // impossible, and the count check tells the user when a save
+                // would drop lines they did not ask to drop.
+                $removedIds = collect($request->input('removed_line_ids', []))
+                    ->filter(fn ($v) => is_numeric($v))
+                    ->map(fn ($v) => (int) $v)
+                    ->all();
+
                 foreach ($validated['lines'] as $index => $line) {
                     // Same account-group rules as store(): the account must match
                     // the charge (office / agent) and, for office lines, the
@@ -847,6 +864,16 @@ class ExpenseRequestController extends Controller
                 if (empty($keptIds) && ! empty($beforeItems)) {
                     throw \Illuminate\Validation\ValidationException::withMessages([
                         'lines' => 'This request would end up with no line items. Keep at least one line and save again.',
+                    ]);
+                }
+
+                // (Toybits 2026-12-11) A save that drops lines the user never
+                // asked to remove is a lost-save signal, not an edit. Refuse it
+                // and say so instead of deleting rows and answering "success".
+                $dropped = array_values(array_diff(array_keys($beforeItems), $removedIds, $keptIds));
+                if (! empty($dropped)) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'lines' => count($dropped).' existing line(s) were missing from the save and were not marked for removal. Please reload the page and try again.',
                     ]);
                 }
 
