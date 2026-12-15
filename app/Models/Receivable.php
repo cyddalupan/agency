@@ -121,9 +121,15 @@ class Receivable extends Model
      */
     public static function nextCode(int $agencyId): string
     {
+        // (Toybits 2026-12-15) MAX(code) on a VARCHAR column is a STRING
+        // comparison, so a row saved without zero-padding ("606") outranks
+        // every padded row ("000672") and every new insert came back as
+        // 000607 -- a duplicate key, which surfaced as a 500 on /receivable.
+        // Compare numerically instead, and ignore non-numeric codes.
         $max = static::withoutGlobalScopes()
             ->where('agency_id', $agencyId)
-            ->max('code');
+            ->whereRaw("code REGEXP '^[0-9]+$'")
+            ->max(\Illuminate\Support\Facades\DB::raw('CAST(code AS UNSIGNED)'));
 
         $next = $max ? ((int) $max) + 1 : 1;
 
