@@ -155,11 +155,9 @@
                                     <td>{{ $mp['account'] ?? '—' }}</td>
                                     <td class="max-w-[26rem] whitespace-normal break-words align-top" title="{{ $mp['particular'] }}">
                                         {{ $mp['particular'] ?? '—' }}
-                                        <span class="block text-[11px] opacity-60">Partial payment on this voucher · also listed in the Payment table</span>
                                     </td>
                                     <td class="text-right font-mono align-top whitespace-nowrap">
                                         {{ peso($mp['amount']) }}
-                                        <span class="block text-[11px] font-normal opacity-60">not in total</span>
                                     </td>
                                 </tr>
                             @endif
@@ -188,12 +186,10 @@
                         <tr>
                             <td colspan="6" class="py-3">
                                 Total Commission (released rows only)
-                                @if(($mirroredCommissionPayments ?? collect())->count())
-                                    <span class="block text-xs font-normal opacity-70">
-                                        {{ $mirroredCommissionPayments->count() }} partial payment row(s) are shown above but excluded from this total —
-                                        they are already counted in the Payment table.
-                                    </span>
-                                @endif
+                                {{-- Cyd 2026-12-16: the client asked for the partial-payment
+                                     explanation to be removed (it read as instructions under the
+                                     footer and confused users). Rows tagged Payment stay in the
+                                     table, display only, excluded from the total. --}}
                                 @if(($previousCommissionOnlyTotal ?? 0) > 0)
                                     <span class="block text-xs font-normal opacity-70">
                                         plus {{ peso($previousCommissionOnlyTotal) }} pre-go-live commission from Previous Payment history,

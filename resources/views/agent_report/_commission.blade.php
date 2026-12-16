@@ -87,14 +87,9 @@
 @if(($commissionPaymentsForTab ?? collect())->count())
 <div class="card bg-base-100 shadow-md mt-4 border border-warning/40">
     <div class="card-body">
-        <h3 class="font-bold mb-1">💳 Payments on Commission Accounts
+        <h3 class="font-bold mb-3">💳 Payments on Commission Accounts
             <span class="badge badge-sm badge-warning badge-outline">{{ $commissionPaymentsForTab->count() }}</span>
         </h3>
-        <p class="text-xs opacity-60 mb-3">
-            Payment amounts recorded on vouchers whose account is a commission account (Fit to work, Deployed, Full, etc.).
-            These also appear on the <strong>Payments</strong> tab. Shown here for reference — <strong>not</strong> added to any total,
-            because the same amount is already counted as a payment.
-        </p>
         <div class="overflow-x-auto">
             <table class="table table-sm">
                 <thead>
@@ -136,13 +131,6 @@
                         </tr>
                     @endforeach
                 </tbody>
-                <tfoot class="bg-base-200/70">
-                    <tr>
-                        <td colspan="12" class="text-xs font-semibold opacity-70">
-                            {{ $commissionPaymentsForTab->count() }} payment row(s) — excluded from the Commission total
-                        </td>
-                    </tr>
-                </tfoot>
             </table>
         </div>
     </div>
