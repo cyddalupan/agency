@@ -4,28 +4,85 @@
 
 @push('head')
 <style>
-    /* Cyd 2026-11-06 (card: Expense module "Particular and Status")
-       Status column: wide enough that "For Releasing" stays on one line.
-       Particular column: capped at ~280px (the length marked in red on the card);
-       anything longer wraps instead of stretching the table. */
+    /* Cyd 2026-11-06 (card: Expense module "Particular and Status"):
+       the Status column was widened so "For Releasing" stayed on one line.
+
+       Cyd 2026-12-16: the list table measured 1,962px inside a 1,248px
+       wrapper, so a horizontal scrollbar sat on top of the table. The table
+       now fits the screen: fixed layout, percentage columns that shrink,
+       and wrapping cells. Nothing may set a pixel min-width again. */
+    .expense-table {
+        width: 100%;
+    }
+    .expense-table-main {
+        table-layout: fixed;
+    }
+    .expense-table th,
+    .expense-table td {
+        white-space: normal;
+        overflow-wrap: break-word;
+        word-break: normal;
+        vertical-align: top;
+    }
+    /* Header labels are short words; never split them mid-word. */
+    .expense-table thead th {
+        font-size: 0.7rem;
+        line-height: 1.15;
+        overflow-wrap: normal;
+        word-break: normal;
+    }
+    /* Column budget, written as percentages so the browser scales the
+       whole table to its wrapper. Every column is listed, so none gets
+       squeezed to a sliver. */
+    .expense-table-main th:nth-child(1),  .expense-table-main td:nth-child(1)  { width: 3%; }   /* checkbox */
+    .expense-table-main th:nth-child(2),  .expense-table-main td:nth-child(2)  { width: 6%; }   /* Ref# */
+    .expense-table-main th:nth-child(3),  .expense-table-main td:nth-child(3)  { width: 5%; }   /* Date */
+    .expense-table-main th:nth-child(4),  .expense-table-main td:nth-child(4)  { width: 6%; }   /* User */
+    .expense-table-main th:nth-child(5),  .expense-table-main td:nth-child(5)  { width: 8%; }   /* Status */
+    .expense-table-main th:nth-child(6),  .expense-table-main td:nth-child(6)  { width: 8%; }   /* Offices */
+    .expense-table-main th:nth-child(7),  .expense-table-main td:nth-child(7)  { width: 10%; }  /* Applicant */
+    .expense-table-main th:nth-child(8),  .expense-table-main td:nth-child(8)  { width: 10%; }  /* Agent */
+    .expense-table-main th:nth-child(9),  .expense-table-main td:nth-child(9)  { width: 4%; }   /* Currency */
+    .expense-table-main th:nth-child(10), .expense-table-main td:nth-child(10) { width: 7%; }   /* Amount */
+    .expense-table-main th:nth-child(11), .expense-table-main td:nth-child(11) { width: 10%; }  /* Account */
+    .expense-table-main th:nth-child(12), .expense-table-main td:nth-child(12) { width: 5%; }   /* Country */
+    .expense-table-main th:nth-child(13), .expense-table-main td:nth-child(13) { width: 12%; }  /* Particular */
+    .expense-table-main th:nth-child(14), .expense-table-main td:nth-child(14) { width: 5%; }   /* Charge */
+    .expense-table-main th:last-child, .expense-table-main td:last-child { width: 9%; }   /* Review */
+    /* Status: percentage (not a pixel min-width) so the table can shrink
+       on 1280-1366px screens without a scrollbar. */
     .expense-table th.col-status,
     .expense-table td.col-status {
-        width: 132px;
-        min-width: 132px;
         white-space: nowrap;
     }
-    .expense-table th.col-particular,
-    .expense-table td.col-particular {
-        width: 280px;
-        min-width: 280px;
-        max-width: 280px;
+    .expense-table-main th.col-status,
+    .expense-table-main td.col-status {
+        width: 8%;
     }
     .expense-table .particular-text {
         display: block;
-        max-width: 280px;
+        max-width: none;
         white-space: normal;
         overflow-wrap: anywhere;
         word-break: break-word;
+    }
+    .expense-table tbody td {
+        overflow-wrap: anywhere;
+    }
+    /* The action buttons are nowrap by design; let them shrink and stack so
+       the Review column cannot push the table wider than its wrapper. */
+    .expense-table-main td:last-child .flex {
+        flex-wrap: wrap;
+        gap: 0.25rem;
+    }
+    .expense-table-main td:last-child .btn {
+        max-width: 100%;
+        height: auto;
+        min-height: 0;
+        padding-top: 0.15rem;
+        padding-bottom: 0.15rem;
+        white-space: normal;
+        line-height: 1.1;
     }
 </style>
 @endpush
@@ -255,7 +312,7 @@
                     </form>
                 </div>
                 <div class="overflow-x-auto">
-                    <table class="table table-sm expense-table">
+                    <table class="table table-sm expense-table expense-table-main">
                         <thead>
                             <tr class="bg-base-200/70">
                                 @if(auth()->user()->canChangeExpenseStatus())
