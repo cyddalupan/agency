@@ -2787,11 +2787,23 @@ class AgentReportController extends Controller
                 }
 
                 // A real payment from the imported history. Counted in the
-                // balance, deliberately not rendered on the Payment table -
-                // see the note at the concat below.
+                // balance, and (Josh 2026-12-16) ALSO listed on the Payment
+                // table: "Pareho nasa ledger table at previous payment tab."
+                // The 2026-12-03 removal (card 6b114bbf) was about commission
+                // rows that had no business being called a payment; those are
+                // archived now, so what is left here is payment only.
                 $totalPreviousPaymentForBalance += $php;
 
-                return null;
+                return [
+                    'date'       => $p->date,
+                    'created_at' => $p->created_at,
+                    'account'    => $p->source_account ?: 'Previous Payment',
+                    'agent'      => $agent->name,
+                    'applicant'  => $p->applicant?->full_name,
+                    'amount'     => $php,
+                    'particular' => $p->particular,
+                    'source'     => 'previous_payment',
+                ];
             })->filter()->values();
 
             // Card 6b114bbf (client, 2026-12-03, sample AUBREY USON): the
@@ -2805,8 +2817,23 @@ class AgentReportController extends Controller
             // amounts only. The imported history is still counted in the balance
             // (that is what keeps the ledger reconciling with the Agents table)
             // but it is no longer displayed as if it were a payment transaction.
-            // $previousPaymentsForTable is intentionally not concatenated.
+            // (Toybits 2026-12-16) Reversed: Josh now wants them listed.
+            // "Pareho nasa ledger table at previous payment tab." The
+            // commission rows that caused 6b114bbf are archived, so every
+            // row left here is a genuine payment. They are ADDED to the
+            // displayed list only -- the total used by the balance formula
+            // is untouched (see $totalPaymentForBalance below).
+            $displayPreviousPayments = $previousPaymentsForTable->values();
+        } else {
+            $displayPreviousPayments = collect();
         }
+
+        $paymentsDisplayed = $payments
+            ->concat($displayPreviousPayments)
+            ->sortByDesc(fn (array $p) => $p['date']?->timestamp
+                ?? optional($p['date'] ?? null)->timestamp
+                ?? 0)
+            ->values();
 
         $payments = $payments
             ->sortByDesc(fn (array $p) => $p['date']?->timestamp ?? 0)
@@ -2822,8 +2849,13 @@ class AgentReportController extends Controller
         //                          history, or every agent's balance would move
         //                          by their whole pre-go-live payment history and
         //                          stop matching the Agents table.
+        // totalPayment stays the EXPENSE-payment figure: it is part of the
+        // balance formula below, and the summary card reads it. The rows
+        // rendered in the Payment table now also carry the pre-go-live
+        // history, so the table footer gets its own total.
         $totalPayment            = (float) $payments->sum('amount');
         $totalPaymentForBalance  = $totalPayment + $totalPreviousPaymentForBalance;
+        $totalPaymentDisplayed   = (float) $paymentsDisplayed->sum('amount');
 
         // Commission released before go-live counts toward Total Commission,
         // matching the Agents table (buildReportRows()).
@@ -2913,6 +2945,8 @@ class AgentReportController extends Controller
             'receivables'        => $receivables,
             'returnPayments'     => $returnPayments,
             'payments'           => $payments,
+            'paymentsDisplayed'  => $paymentsDisplayed,
+            'totalPaymentDisplayed' => $totalPaymentDisplayed,
             'totalCommission'    => $totalCommission,
             // Rows actually rendered in the Commission table (released tab
             // transactions only). Kept separate from totalCommission, which also

@@ -77,7 +77,7 @@
                         </p>
                         <p class="text-lg font-extrabold text-info mt-1">{{ peso($previousPaymentOnlyTotal) }}</p>
                         <p class="text-[11px] leading-snug opacity-60 mt-1">
-                            Imported before go-live. Counted in the balance, not listed in the Payment table.
+                            Imported before go-live. Listed in the Payment table below and counted in the balance.
                         </p>
                     </div>
                 @endif
@@ -450,14 +450,19 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @forelse($payments as $p)
+                        @forelse(($paymentsDisplayed ?? $payments) as $p)
                             <tr class="hover transition-colors">
                                 <td class="whitespace-nowrap">{{ \App\Support\Display::recorded($p['date'] ?? null, $p['created_at'] ?? null) }}</td>
                                 <td>{{ $p['account'] ?? '—' }}</td>
                                 <td>{{ $p['agent'] ?? '—' }}</td>
                                 <td>{{ $p['applicant'] ?? '—' }}</td>
                                 <td class="text-right font-mono align-top whitespace-nowrap">{{ peso($p['amount']) }}</td>
-                                <td class="max-w-[26rem] whitespace-normal break-words align-top" title="{{ $p['particular'] }}">{{ $p['particular'] ?? '—' }}</td>
+                                <td class="max-w-[26rem] whitespace-normal break-words align-top" title="{{ $p['particular'] }}">
+                                    {{ $p['particular'] ?? '—' }}
+                                    @if(($p['source'] ?? null) === 'previous_payment')
+                                        <span class="badge badge-xs badge-ghost ml-1 align-middle">previous payment</span>
+                                    @endif
+                                </td>
                             </tr>
                         @empty
                             <tr>
@@ -472,14 +477,14 @@
                         <tr>
                             <td colspan="4" class="py-3">
                                 Total Paid (rows above)
-                                @if(($previousPaymentOnlyTotal ?? 0) > 0)
+                                @if(($totalPaymentDisplayed ?? $totalPayment) > $totalPayment)
                                     <span class="block text-xs font-normal opacity-70">
-                                        plus {{ peso($previousPaymentOnlyTotal) }} pre-go-live payment from Previous Payment history,
-                                        counted in the balance but not listed here
+                                        includes {{ peso($previousPaymentOnlyTotal ?? 0) }} pre-go-live payment from Previous Payment history,
+                                        also counted in the balance below
                                     </span>
                                 @endif
                             </td>
-                            <td class="text-right font-mono">{{ peso($totalPayment) }}</td>
+                            <td class="text-right font-mono">{{ peso($totalPaymentDisplayed ?? $totalPayment) }}</td>
                             <td></td>
                         </tr>
                     </tfoot>
