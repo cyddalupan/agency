@@ -3074,10 +3074,18 @@ class AgentReportController extends Controller
         // Expense & Payment lines (Cyd 2026-11-04, card 130): a payment recorded
         // on a transaction counts as a payment on the ledger too. Complementary
         // to the approval-generated Paid rows (those already net out payment).
+        // Released only (Josh 2026-12-16, card 6b220a58): "Released lng ang
+        // bilangin." This query had no status filter, so payment amounts on
+        // cancelled / pending / for_releasing requests were subtracted in the
+        // summary row while the ledger (agentLedgerData) counts released only.
+        // 4 agents, 6 rows, P73,200.00: 1054 P25,000 for_releasing; 1106 P12,500
+        // cancelled + P12,500 pending; 1108 P5,000 cancelled + P10,000
+        // for_releasing; 1114 P8,200 cancelled. Summary now matches the ledger.
         $expensePayments = $this->scopeQueryAgentsByBranch(ExpenseRequestItem::query())
             ->whereNotNull('agent_id')
             ->where('payment', '>', 0)
-            ->whereHas('expenseRequest', fn ($er) => $er->where('agency_id', $agencyId))
+            ->whereHas('expenseRequest', fn ($er) => $er->where('agency_id', $agencyId)
+                ->where('status', ExpenseRequest::STATUS_RELEASED))
             ->get(['agent_id', 'currency', 'payment']);
 
         foreach ($expensePayments as $p) {
