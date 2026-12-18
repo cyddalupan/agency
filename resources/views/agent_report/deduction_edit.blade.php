@@ -48,7 +48,7 @@
                         <label class="label"><span class="label-text">Amount * <span class="opacity-50 font-normal">(Amount in Peso)</span></span></label>
                         <div class="relative">
                             <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-sm opacity-60 font-semibold">₱</span>
-                            <input type="number" step="0.01" min="0.01" name="amount" class="input input-bordered w-full pl-8"
+                            <input type="number" step="0.01" min="0" name="amount" class="input input-bordered w-full pl-8"
                                    value="{{ old('amount', number_format((float) $deduction->amount, 2, '.', '')) }}" required>
                         </div>
                     </div>

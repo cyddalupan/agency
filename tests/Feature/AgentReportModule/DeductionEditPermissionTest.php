@@ -211,16 +211,27 @@ class DeductionEditPermissionTest extends TestCase
     }
 
     #[Test]
-    public function validation_rejects_a_zero_amount(): void
+    public function validation_accepts_a_zero_amount_but_rejects_negative(): void
     {
+        // Cyd 2026-12-18: a deduction may be encoded/edited with amount 0.
         $this->actingAs($this->userOfType('billing'))
             ->put(route('agent_report.deduction.update', $this->deduction), [
                 'date'       => $this->deduction->date->toDateString(),
                 'amount'     => 0,
                 'particular' => 'x',
             ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertEquals(0.0, (float) $this->deduction->fresh()->amount);
+
+        $this->actingAs($this->userOfType('billing'))
+            ->put(route('agent_report.deduction.update', $this->deduction), [
+                'date'       => $this->deduction->date->toDateString(),
+                'amount'     => -1,
+                'particular' => 'x',
+            ])
             ->assertSessionHasErrors('amount');
 
-        $this->assertEquals(3500.00, (float) $this->deduction->fresh()->amount);
+        $this->assertEquals(0.0, (float) $this->deduction->fresh()->amount);
     }
 }

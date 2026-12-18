@@ -106,19 +106,101 @@ class AgentDeductionTest extends TestCase
     }
 
     #[Test]
-    public function amount_is_required_and_positive(): void
+    public function amount_accepts_zero_but_not_negative(): void
     {
+        // Cyd 2026-12-18: a deduction may be encoded with amount 0.
         $agent = $this->makeAgent();
 
         $this->actingAs($this->user)
             ->post(route('agent_report.deduction.store'), $this->validPayload($agent, ['amount' => 0]))
-            ->assertSessionHasErrors('amount');
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('agent_deductions', [
+            'agent_id' => $agent->id,
+            'amount'   => 0,
+        ]);
 
         $this->actingAs($this->user)
             ->post(route('agent_report.deduction.store'), $this->validPayload($agent, ['amount' => -5]))
             ->assertSessionHasErrors('amount');
 
-        $this->assertDatabaseCount('agent_deductions', 0);
+        $this->assertDatabaseCount('agent_deductions', 1);
+    }
+
+    #[Test]
+    public function update_accepts_zero_amount(): void
+    {
+        // Cyd 2026-12-18: editing a deduction to amount 0 must save.
+        $agent = $this->makeAgent();
+        $deduction = AgentDeduction::create($this->validPayload($agent, ['amount' => 2500.00]));
+
+        $this->actingAs($this->user)
+            ->put(route('agent_report.deduction.update', $deduction), [
+                'date'       => $deduction->date->toDateString(),
+                'amount'     => 0,
+                'particular' => 'Zeroed out',
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('agent_deductions', [
+            'id'     => $deduction->id,
+            'amount' => 0,
+        ]);
+    }
+
+    #[Test]
+    public function update_rejects_negative_amount(): void
+    {
+        $agent = $this->makeAgent();
+        $deduction = AgentDeduction::create($this->validPayload($agent, ['amount' => 2500.00]));
+
+        $this->actingAs($this->user)
+            ->put(route('agent_report.deduction.update', $deduction), [
+                'date'       => $deduction->date->toDateString(),
+                'amount'     => -1,
+                'particular' => 'Negative',
+            ])
+            ->assertSessionHasErrors('amount');
+
+        $this->assertDatabaseHas('agent_deductions', [
+            'id'     => $deduction->id,
+            'amount' => 2500.00,
+        ]);
+    }
+
+    #[Test]
+    public function applicant_dropdown_is_sorted_by_first_name_then_last_name(): void
+    {
+        // Cyd 2026-12-18: the dropdown labels applicants "First Middle Last",
+        // so the list must be alphabetical in that same order.
+        $agent = $this->makeAgent();
+
+        $last = Applicant::factory()->create([
+            'agency_id'   => $this->agency->id,
+            'agent_id'    => $agent->id,
+            'first_name'  => 'Zara',
+            'last_name'   => 'Alpha',
+        ]);
+        $first = Applicant::factory()->create([
+            'agency_id'   => $this->agency->id,
+            'agent_id'    => $agent->id,
+            'first_name'  => 'Ana',
+            'last_name'   => 'Zulu',
+        ]);
+
+        $response = $this->actingAs($this->user)
+            ->get(route('agent_report.deduction.create'))
+            ->assertOk();
+
+        $html = $response->getContent();
+        $posAna  = strpos($html, (string) $first->full_name);
+        $posZara = strpos($html, (string) $last->full_name);
+
+        $this->assertNotFalse($posAna);
+        $this->assertNotFalse($posZara);
+        $this->assertLessThan($posZara, $posAna, 'Applicant with first name Ana must appear before Zara.');
     }
 
     #[Test]

@@ -573,7 +573,8 @@ class AgentReportController extends Controller
             'date'         => ['required', 'date'],
             'agent_id'     => ['required', 'integer', 'exists:agents,id'],
             'applicant_id' => ['nullable', 'integer', 'exists:applicants,id'],
-            'amount'       => ['required', 'numeric', 'min:0.01'],
+            // Cyd 2026-12-18: a deduction may be encoded with amount 0.
+            'amount'       => ['required', 'numeric', 'min:0'],
             'particular'   => ['nullable', 'string'],
         ]);
 
@@ -637,7 +638,8 @@ class AgentReportController extends Controller
 
         $validated = $request->validate([
             'date'       => ['required', 'date'],
-            'amount'     => ['required', 'numeric', 'min:0.01'],
+            // Cyd 2026-12-18: a deduction may be encoded with amount 0.
+            'amount'     => ['required', 'numeric', 'min:0'],
             'particular' => ['nullable', 'string', 'max:2000'],
         ]);
 
@@ -3208,9 +3210,12 @@ class AgentReportController extends Controller
         // (Cyd 2026-10-23) Applicants follow the Agent list: a branch account
         // only sees applicants whose agent is in its own branch (or a
         // shared/main-office agent), so an applicant only shows under its agent.
+        // Cyd 2026-12-18: the dropdown shows full_name (First Middle Last), so
+        // sort by the same order; sorting by last_name made it look unsorted.
         $applicants = $this->scopeApplicantsByBranch(Applicant::where('agency_id', $agencyId))
-            ->orderBy('last_name')
             ->orderBy('first_name')
+            ->orderBy('last_name')
+            ->orderBy('id')
             ->get(['id', 'agent_id', 'first_name', 'last_name']);
 
         return [$agents, $applicants];
