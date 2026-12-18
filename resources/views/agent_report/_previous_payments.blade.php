@@ -11,35 +11,10 @@
         </div>
         <p class="text-xs opacity-60 mb-2">Payments made to {{ agent_terms() }} before go-live. Uploaded as history; counted in Total Payment and Balance on the {{ agent_term() }} Ledger.</p>
 
-        {{-- #3 reconciliation: the migrated rows must match the legacy starting
-             balances that describe the same history. If this ever turns red, a
-             migration was interrupted or a row was added on one side only —
-             the ledger on this tab is then incomplete or doubled. --}}
-        @if (($previousReconcile ?? null) !== null)
-            @if ($previousReconcile['ok'])
-                <p class="text-xs mb-2 opacity-60" data-reconcile="ok">
-                    ✓ Reconciled with legacy starting balances —
-                    {{ number_format($previousReconcile['ledger_count']) }} rows,
-                    {{ peso($previousReconcile['ledger_total']) }}.
-                </p>
-            @else
-                <div class="alert alert-warning py-2 mb-2" data-reconcile="mismatch">
-                    <div>
-                        <p class="font-semibold text-sm">
-                            {{ number_format($previousReconcile['missing']) }} opening balance(s) are missing from this ledger.
-                        </p>
-                        <p class="text-xs">
-                            Starting balances recorded for this agency have no matching row in the pre-go-live history,
-                            so the balances below understate what the {{ agent_terms() }} were already owed.
-                            Opening balances: {{ number_format($previousReconcile['legacy_count']) }} rows /
-                            {{ peso($previousReconcile['legacy_total']) }}.
-                            Ledger: {{ number_format($previousReconcile['ledger_count']) }} rows /
-                            {{ peso($previousReconcile['ledger_total']) }}.
-                        </p>
-                    </div>
-                </div>
-            @endif
-        @endif
+        {{-- Cyd 2026-12-18: the reconciliation note above the table was removed
+             from this view at the client's request ("alisin ang note sa itaas ng
+             table"). The controller still computes $previousReconcile; nothing
+             on screen shows it now. --}}
         @if($previousPayments->count())
             <div class="overflow-x-auto">
                 <table class="table table-sm">
